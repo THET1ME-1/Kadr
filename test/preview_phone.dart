@@ -21,6 +21,7 @@ import 'package:kadr/l10n/strings.dart';
 import 'package:kadr/models/social.dart';
 import 'package:kadr/screens/discover_tab.dart';
 import 'package:kadr/screens/home_shell.dart';
+import 'package:kadr/screens/browse_screens.dart';
 import 'package:kadr/screens/movie_sheet.dart';
 import 'package:kadr/screens/series_screen.dart';
 import 'package:kadr/screens/settings_screen.dart';
@@ -150,10 +151,45 @@ http.Response _ok(Object body) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
+/// Портрет для страницы человека: `build/preview/portrait.jpg`, если лежит
+/// (в гит не идёт — это чужое фото). Без него страница рисуется без фото.
+final _portrait = File('build/preview/portrait.jpg');
+
 http.Response _fakeTmdb(http.Request request) {
   final path = request.url.path;
   final query = request.url.queryParameters['query'];
   if (path.endsWith('/search/multi')) return _ok(_multi);
+  if (path.contains('/t/p/') && _portrait.existsSync()) {
+    return http.Response.bytes(
+      _portrait.readAsBytesSync(),
+      200,
+      headers: {'content-type': 'image/jpeg'},
+    );
+  }
+  if (path.endsWith('/person/525')) {
+    return _ok({
+      'id': 525,
+      'name': 'Джош Бролин',
+      'birthday': '1968-02-12',
+      'place_of_birth': 'Santa Monica, Los Angeles, California, USA',
+      'known_for_department': 'Acting',
+      'profile_path': '/portrait.jpg',
+      'biography': 'Джош Джеймс Бролин. Родился в 1968 году в Лос-Анджелесе.',
+    });
+  }
+  if (path.endsWith('/person/525/movie_credits')) {
+    return _ok({
+      'cast': [
+        for (var i = 1; i <= 12; i++)
+          {
+            'id': 700 + i,
+            'title': 'Фильм $i',
+            'release_date': '20${10 + i}-01-01',
+          },
+      ],
+    });
+  }
+  if (path.endsWith('/person/525/tv_credits')) return _ok({'cast': []});
   if (path.endsWith('/search/tv') && query == _focusSeries) {
     return _ok({
       'results': [
@@ -218,7 +254,8 @@ http.Response _fakeTmdb(http.Request request) {
     return _ok({
       'id': _movieId,
       'title': _focusMovie,
-      'overview': 'Семидесятилетний вдовец устраивается стажёром в интернет-магазин.',
+      'overview':
+          'Семидесятилетний вдовец устраивается стажёром в интернет-магазин.',
       'tagline': 'Опыт никогда не выходит из моды',
       'runtime': 121,
       'budget': 35000000,
@@ -469,6 +506,11 @@ Future<void> _run(WidgetTester tester) async {
           await scrolled('7c_movie_more', 3);
         }
         await direct(const StatisticsScreen(), '8_stats', wait: 2000);
+        await direct(
+          const PersonScreen(personId: 525, personName: 'Джош Бролин'),
+          '9_person',
+          wait: 3000,
+        );
       }
     }
 

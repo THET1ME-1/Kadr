@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -332,98 +334,156 @@ class _PersonScreenState extends State<PersonScreen> {
       );
 
   /// Шапка-афиша: фото во всю ширину, имя и чипы поверх затемнения.
+  /// Шапка: фото целиком, под ним имя, годы и чипы.
+  ///
+  /// Портрет TMDB вертикальный (2:3) и часто снят крупно, лицо во всю
+  /// высоту. Раньше он растягивался на ширину экрана и обрезался, а имя,
+  /// дата и чипы лежали поверх нижней половины — на узком телефоне ровно
+  /// поверх лица. Теперь фото стоит целиком, по бокам его же размытая копия,
+  /// а текст ниже, на фоне экрана.
   Widget _hero(ColorScheme scheme, int movieCount, int seriesCount, int seen) {
     final photo = _photo;
     final life = _lifeLine;
-    return SizedBox(
-      height: 380,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (photo != null)
-            CachedNetworkImage(
-              imageUrl: photo,
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              placeholder: (c, _) =>
-                  Container(color: scheme.surfaceContainerHighest),
-              errorWidget: (c, u, e) => _noPhoto(scheme),
-            )
-          else
-            _noPhoto(scheme),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.black45, Colors.transparent, Colors.black87],
-                stops: [0, 0.32, 1],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_person?.name ?? widget.personName,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontFamily: AppTheme.displayFont,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 26,
-                        height: 1.05,
-                        color: Colors.white)),
-                if (life.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(life,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontFamily: AppTheme.bodyFont,
-                          fontSize: 13,
-                          color: Colors.white.withValues(alpha: 0.85))),
-                ],
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (seen > 0)
-                      _chip(trf('person_watched_n', {'n': seen}),
-                          bg: scheme.primaryContainer,
-                          fg: scheme.onPrimaryContainer),
-                    if (_role != null) _chip(_role!),
-                    if (movieCount > 0)
-                      _chip(trf('movies_count', {'n': movieCount})),
-                    if (seriesCount > 0)
-                      _chip(trf('series_count', {'n': seriesCount})),
-                  ],
+    final media = MediaQuery.of(context);
+    final top = media.padding.top;
+    final photoH = (media.size.width * 1.1).clamp(300.0, 440.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: top + photoH,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (photo != null) ...[
+                ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                  child: CachedNetworkImage(
+                    imageUrl: photo,
+                    fit: BoxFit.cover,
+                    errorWidget: (c, u, e) => const SizedBox.shrink(),
+                  ),
                 ),
-              ],
-            ),
+                ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
+              ] else
+                ColoredBox(color: scheme.surfaceContainerHighest),
+              Positioned(
+                top: top,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Center(
+                  child: SizedBox(
+                    width: photoH * 2 / 3,
+                    height: photoH,
+                    child: photo != null
+                        ? CachedNetworkImage(
+                            imageUrl: photo,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                            placeholder: (c, _) => const SizedBox.shrink(),
+                            errorWidget: (c, u, e) => _noPhoto(scheme),
+                          )
+                        : _noPhoto(scheme),
+                  ),
+                ),
+              ),
+              // Сверху темнее: на фото лежат кнопки «назад» и «в избранное».
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: top + 72,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.black38, Colors.transparent],
+                    ),
+                  ),
+                ),
+              ),
+              // Снизу фото переходит в фон экрана.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 48,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [scheme.surface.withValues(alpha: 0), scheme.surface],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FitText(_person?.name ?? widget.personName,
+                  maxLines: 3,
+                  style: TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 26,
+                      height: 1.05,
+                      color: scheme.onSurface)),
+              if (life.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(life,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: AppTheme.bodyFont,
+                        fontSize: 13,
+                        color: scheme.onSurfaceVariant)),
+              ],
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (seen > 0)
+                    _chip(trf('person_watched_n', {'n': seen}),
+                        bg: scheme.primaryContainer,
+                        fg: scheme.onPrimaryContainer),
+                  if (_role != null) _chip(_role!),
+                  if (movieCount > 0)
+                    _chip(trf('movies_count', {'n': movieCount})),
+                  if (seriesCount > 0)
+                    _chip(trf('series_count', {'n': seriesCount})),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _chip(String text, {Color? bg, Color? fg}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-            color: bg ?? Colors.black.withValues(alpha: 0.42),
-            borderRadius: BorderRadius.circular(20)),
-        child: Text(text,
-            style: TextStyle(
-                fontFamily: AppTheme.bodyFont,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: fg ?? Colors.white)),
-      );
+  Widget _chip(String text, {Color? bg, Color? fg}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+          color: bg ?? scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(20)),
+      child: Text(text,
+          style: TextStyle(
+              fontFamily: AppTheme.bodyFont,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: fg ?? scheme.onSurface)),
+    );
+  }
 
   /// Заглушка вместо фото: инициалы на приглушённом фоне.
   Widget _noPhoto(ColorScheme scheme) {
