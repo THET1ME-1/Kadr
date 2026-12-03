@@ -302,10 +302,16 @@ class TmdbMultiPage {
   final List<TmdbPersonHit> people;
   final int totalPages;
 
+  /// Сколько людей стоит в выдаче выше первого фильма или сериала. TMDB
+  /// сортирует по совпадению и популярности: если сверху люди, ищут
+  /// человека, а не название.
+  final int leadingPeople;
+
   const TmdbMultiPage({
     this.titles = const [],
     this.people = const [],
     this.totalPages = 0,
+    this.leadingPeople = 0,
   });
 }
 
@@ -893,6 +899,7 @@ class TmdbService {
   static TmdbMultiPage parseMulti(Map<String, dynamic> data) {
     final titles = <Object>[];
     final people = <TmdbPersonHit>[];
+    var leading = 0;
     for (final r in (data['results'] as List? ?? [])) {
       if (r is! Map) continue;
       final j = r.cast<String, dynamic>();
@@ -905,13 +912,16 @@ class TmdbService {
         case 'person':
           if (j['adult'] == true) continue;
           final hit = _personHit(j);
-          if (hit != null) people.add(hit);
+          if (hit == null) continue;
+          people.add(hit);
+          if (titles.isEmpty) leading++;
       }
     }
     return TmdbMultiPage(
       titles: titles,
       people: people,
       totalPages: (data['total_pages'] as num?)?.toInt() ?? 0,
+      leadingPeople: leading,
     );
   }
 

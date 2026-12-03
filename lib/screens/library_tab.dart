@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../l10n/strings.dart';
 import '../models/library_entry.dart';
 import '../models/social.dart';
+import '../services/actor_search.dart';
 import '../services/app_prefs.dart';
 import '../services/movie_repository.dart';
 import '../services/tmdb_service.dart';
@@ -23,6 +24,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/fit_text.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/movie_cards.dart' show droppedBadge, pausedBadge;
+import '../widgets/people_row.dart';
 import '../widgets/poster.dart';
 import '../widgets/pressable.dart';
 import '../widgets/reveal.dart';
@@ -143,11 +145,39 @@ class _LibraryTabState extends State<LibraryTab> {
   /// не анимировалась заново (именно это давало лаги прокрутки). См. [Reveal].
   final Set<Object> _revealed = {};
 
+  /// Люди, которых нашёл поиск, и их фильмография: запись проходит поиск и
+  /// по названию, и по актёру. Пусто, пока запрос похож на название.
+  ActorSearchResult _qActors = ActorSearchResult.empty;
+  String _qActorsFor = '';
+
   @override
   void initState() {
     super.initState();
     _loadSort();
+    _lookupActors();
   }
+
+  @override
+  void didUpdateWidget(covariant LibraryTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.query.trim() != widget.query.trim()) _lookupActors();
+  }
+
+  /// Ищет людей под текущий запрос. Пока ответа нет, лента ищет только по
+  /// названию; ответ на устаревший запрос отбрасывается.
+  Future<void> _lookupActors() async {
+    final q = widget.query.trim();
+    _qActorsFor = q;
+    // Старый запрос не тянет за собой своих актёров в новый.
+    _qActors = ActorSearchResult.empty;
+    if (q.isEmpty) return;
+    final found = await ActorSearch.lookup(q);
+    if (!mounted || _qActorsFor != q || found.people.isEmpty) return;
+    setState(() => _qActors = found);
+  }
+
+  /// Ключ поиска для мемоизации лент: запрос плюс найденные по нему люди.
+  String get _qKey => '$_q#${identityHashCode(_qActors)}';
 
   /// Стабильный ключ элемента для выделения/удаления.
   String _keyOf(_LibEntry e) {
@@ -359,7 +389,8 @@ class _LibraryTabState extends State<LibraryTab> {
   bool _matchMovie(LibraryMovie m) {
     if (!(_q.isEmpty ||
         m.displayTitle.toLowerCase().contains(_q) ||
-        m.title.toLowerCase().contains(_q))) {
+        m.title.toLowerCase().contains(_q) ||
+        _qActors.matchesMovie(m.tmdbId))) {
       return false;
     }
     if (_genreFilter.isNotEmpty && !m.genres.any(_genreFilter.contains)) {
@@ -384,7 +415,8 @@ class _LibraryTabState extends State<LibraryTab> {
     if (actor != null && !actor.matchesSeries(s.tmdbId)) return false;
     return _q.isEmpty ||
         s.displayTitle.toLowerCase().contains(_q) ||
-        s.title.toLowerCase().contains(_q);
+        s.title.toLowerCase().contains(_q) ||
+        _qActors.matchesSeries(s.tmdbId);
   }
 
   bool _matchEntry(WatchedEntry e) =>
@@ -820,33 +852,48 @@ class _LibraryTabState extends State<LibraryTab> {
   Widget _emptyView(Widget fallback) {
     if (_q.isEmpty || widget.onSearchEverywhere == null) return fallback;
     final scheme = Theme.of(context).colorScheme;
+    final people = _qActors.people;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.symmetric(vertical: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.travel_explore_rounded,
-              size: 56,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              trf('search_local_empty', {'q': widget.query.trim()}),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppTheme.bodyFont,
-                fontSize: 14,
-                height: 1.35,
-                color: scheme.onSurfaceVariant,
+            // Человек нашёлся, но в этой ленте его фильмов нет: ряд остаётся,
+            // по тапу видна вся его фильмография.
+            if (people.isNotEmpty) ...[
+              PeopleRow(people: people),
+              const SizedBox(height: 28),
+            ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.travel_explore_rounded,
+                    size: 56,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    trf('search_local_empty', {'q': widget.query.trim()}),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTheme.bodyFont,
+                      fontSize: 14,
+                      height: 1.35,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: widget.onSearchEverywhere,
+                    icon: const Icon(Icons.search_rounded),
+                    label: Text(tr('search_all_db')),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: widget.onSearchEverywhere,
-              icon: const Icon(Icons.search_rounded),
-              label: Text(tr('search_all_db')),
             ),
           ],
         ),
@@ -864,7 +911,7 @@ class _LibraryTabState extends State<LibraryTab> {
     if (_wlItems == null ||
         _wlRev != rev ||
         _wlSort != _sort ||
-        _wlQuery != _q ||
+        _wlQuery != _qKey ||
         _wlFilterKey != _filterKey ||
         _wlKind != _filter) {
       // Фильмы и сериалы сортируются ОДНИМ списком. Раньше сериалы дописывались
@@ -883,7 +930,7 @@ class _LibraryTabState extends State<LibraryTab> {
       );
       _wlRev = rev;
       _wlSort = _sort;
-      _wlQuery = _q;
+      _wlQuery = _qKey;
       _wlFilterKey = _filterKey;
       _wlKind = _filter;
     }
@@ -904,6 +951,8 @@ class _LibraryTabState extends State<LibraryTab> {
         return CustomScrollView(
           slivers: [
             SliverToBoxAdapter(child: _filterBar()),
+            if (_q.isNotEmpty && _qActors.people.isNotEmpty)
+              SliverToBoxAdapter(child: PeopleRow(people: _qActors.people)),
             SliverToBoxAdapter(child: _countHeader(context, entries.length)),
             ..._entrySlivers(entries, g),
             SliverToBoxAdapter(
@@ -949,13 +998,13 @@ class _LibraryTabState extends State<LibraryTab> {
         _wmRev != rev ||
         _wmFilter != _filter ||
         _wmSort != _sort ||
-        _wmQuery != _q ||
+        _wmQuery != _qKey ||
         _wmFilterKey != _filterKey) {
       _computeWatched(repo);
       _wmRev = rev;
       _wmFilter = _filter;
       _wmSort = _sort;
-      _wmQuery = _q;
+      _wmQuery = _qKey;
       _wmFilterKey = _filterKey;
     }
     final total = _wmTotal;
@@ -967,6 +1016,9 @@ class _LibraryTabState extends State<LibraryTab> {
         return CustomScrollView(
           slivers: [
             SliverToBoxAdapter(child: _filterBar()),
+            // При пустой выдаче ряд рисует сама заглушка.
+            if (_q.isNotEmpty && _qActors.people.isNotEmpty && total > 0)
+              SliverToBoxAdapter(child: PeopleRow(people: _qActors.people)),
             if (total == 0)
               SliverFillRemaining(
                 hasScrollBody: false,

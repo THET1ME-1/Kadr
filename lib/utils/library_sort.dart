@@ -44,48 +44,31 @@ List<T> sortLibrary<T>(
   LibSort mode,
 ) {
   final list = [...items];
-  int byMissing(Object? a, Object? b) {
-    if ((a == null) == (b == null)) return 0;
-    return a == null ? 1 : -1;
+
+  // Сравнение по полю: без значения — вниз; у обоих нет — порядок как был.
+  // Раньше две записи без поля роняли ленту на `x!`.
+  int by<C extends Comparable<Object>>(C? x, C? y, {bool desc = false}) {
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return desc ? y.compareTo(x) : x.compareTo(y);
   }
 
   switch (mode) {
     case LibSort.dateNew:
-      list.sort((a, b) {
-        final x = keysOf(a).addedAt, y = keysOf(b).addedAt;
-        final miss = byMissing(x, y);
-        return miss != 0 ? miss : y!.compareTo(x!);
-      });
+      list.sort((a, b) => by(keysOf(a).addedAt, keysOf(b).addedAt, desc: true));
     case LibSort.dateOld:
-      list.sort((a, b) {
-        final x = keysOf(a).addedAt, y = keysOf(b).addedAt;
-        final miss = byMissing(x, y);
-        return miss != 0 ? miss : x!.compareTo(y!);
-      });
+      list.sort((a, b) => by(keysOf(a).addedAt, keysOf(b).addedAt));
     case LibSort.ratingHigh:
-      list.sort((a, b) {
-        final x = keysOf(a).rating, y = keysOf(b).rating;
-        final miss = byMissing(x, y);
-        return miss != 0 ? miss : y!.compareTo(x!);
-      });
+      list.sort((a, b) => by(keysOf(a).rating, keysOf(b).rating, desc: true));
     case LibSort.scoreHigh:
-      list.sort((a, b) {
-        final x = keysOf(a).score, y = keysOf(b).score;
-        final miss = byMissing(x, y);
-        return miss != 0 ? miss : y!.compareTo(x!);
-      });
+      list.sort((a, b) => by(keysOf(a).score, keysOf(b).score, desc: true));
     case LibSort.runtimeLong:
-      list.sort((a, b) {
-        final x = keysOf(a).runtimeMin, y = keysOf(b).runtimeMin;
-        final miss = byMissing(x, y);
-        return miss != 0 ? miss : y!.compareTo(x!);
-      });
+      list.sort(
+        (a, b) => by(keysOf(a).runtimeMin, keysOf(b).runtimeMin, desc: true),
+      );
     case LibSort.runtimeShort:
-      list.sort((a, b) {
-        final x = keysOf(a).runtimeMin, y = keysOf(b).runtimeMin;
-        final miss = byMissing(x, y);
-        return miss != 0 ? miss : x!.compareTo(y!);
-      });
+      list.sort((a, b) => by(keysOf(a).runtimeMin, keysOf(b).runtimeMin));
     case LibSort.titleAz:
       list.sort(
         (a, b) => keysOf(
@@ -93,11 +76,7 @@ List<T> sortLibrary<T>(
         ).title.toLowerCase().compareTo(keysOf(b).title.toLowerCase()),
       );
     case LibSort.yearNew:
-      list.sort((a, b) {
-        final x = keysOf(a).year, y = keysOf(b).year;
-        final miss = byMissing(x, y);
-        return miss != 0 ? miss : y!.compareTo(x!);
-      });
+      list.sort((a, b) => by(keysOf(a).year, keysOf(b).year, desc: true));
   }
   return list;
 }
