@@ -15,6 +15,7 @@ import '../widgets/facts_section.dart';
 import '../widgets/fit_text.dart';
 import '../widgets/infinite_grid.dart';
 import '../widgets/movie_cards.dart';
+import '../widgets/poster_viewer.dart';
 
 /// Подборка фильмов по жанру (открывается тапом на жанр в карточке фильма).
 /// Бесконечная лента: чем дальше листаешь — тем больше подгружается.
@@ -101,8 +102,25 @@ class _PersonScreenState extends State<PersonScreen> {
     });
   }
 
-  /// Фото для шапки: крупное из карточки персоны, иначе то, с которым открыли.
-  String? get _photo => _person?.largePhotoUrl ?? widget.personPhoto;
+  /// Фото для шапки: все из карточки персоны, иначе то, с которым открыли.
+  List<String> get _photos {
+    final all = _person?.photos ?? const <String>[];
+    if (all.isNotEmpty) return all;
+    final one = _person?.largePhotoUrl ?? widget.personPhoto;
+    return [?one];
+  }
+
+  /// Листалка фото в шапке: номер текущего и контроллер. Контроллер
+  /// пересоздаётся, когда меняется ширина страницы (поворот экрана).
+  int _photoIndex = 0;
+  PageController? _photoPages;
+  double? _photoFraction;
+
+  @override
+  void dispose() {
+    _photoPages?.dispose();
+    super.dispose();
+  }
 
   /// Род занятий словами. Незнакомые отделы TMDB (Camera, Sound, …) прячем —
   /// подпись «Crew» пользователю ничего не говорит.
@@ -333,20 +351,35 @@ class _PersonScreenState extends State<PersonScreen> {
         ),
       );
 
-  /// Шапка-афиша: фото во всю ширину, имя и чипы поверх затемнения.
   /// Шапка: фото целиком, под ним имя, годы и чипы.
   ///
   /// Портрет TMDB вертикальный (2:3) и часто снят крупно, лицо во всю
   /// высоту. Раньше он растягивался на ширину экрана и обрезался, а имя,
   /// дата и чипы лежали поверх нижней половины — на узком телефоне ровно
-  /// поверх лица. Теперь фото стоит целиком, по бокам его же размытая копия,
-  /// а текст ниже, на фоне экрана.
+  /// поверх лица. Теперь фото стоит целиком, текст ниже, на фоне экрана.
+  ///
+  /// Фото листаются: соседние выглядывают по бокам, за ними размытая копия
+  /// текущего, в углу счётчик «3 / 12». Тап открывает их на весь экран.
   Widget _hero(ColorScheme scheme, int movieCount, int seriesCount, int seen) {
-    final photo = _photo;
+    final photos = _photos;
     final life = _lifeLine;
     final media = MediaQuery.of(context);
     final top = media.padding.top;
     final photoH = (media.size.width * 1.1).clamp(300.0, 440.0);
+    final photoW = photoH * 2 / 3;
+    final current = photos.isEmpty
+        ? null
+        : photos[_photoIndex.clamp(0, photos.length - 1)];
+    // Ширина страницы — фото плюс зазор: соседние видны по бокам.
+    final fraction = ((photoW + 12) / media.size.width).clamp(0.3, 1.0);
+    if (_photoPages == null || _photoFraction != fraction) {
+      _photoPages?.dispose();
+      _photoPages = PageController(
+        viewportFraction: fraction,
+        initialPage: _photoIndex,
+      );
+      _photoFraction = fraction;
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -355,13 +388,19 @@ class _PersonScreenState extends State<PersonScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (photo != null) ...[
-                ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                  child: CachedNetworkImage(
-                    imageUrl: photo,
-                    fit: BoxFit.cover,
-                    errorWidget: (c, u, e) => const SizedBox.shrink(),
+              if (current != null) ...[
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 350),
+                  child: ImageFiltered(
+                    key: ValueKey(current),
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                    child: CachedNetworkImage(
+                      imageUrl: current,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      errorWidget: (c, u, e) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
                 ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
@@ -372,22 +411,57 @@ class _PersonScreenState extends State<PersonScreen> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: Center(
-                  child: SizedBox(
-                    width: photoH * 2 / 3,
-                    height: photoH,
-                    child: photo != null
-                        ? CachedNetworkImage(
-                            imageUrl: photo,
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                            placeholder: (c, _) => const SizedBox.shrink(),
-                            errorWidget: (c, u, e) => _noPhoto(scheme),
-                          )
-                        : _noPhoto(scheme),
+                child: photos.isEmpty
+                    ? Center(
+                        child: SizedBox(
+                          width: photoW,
+                          height: photoH,
+                          child: _noPhoto(scheme),
+                        ),
+                      )
+                    : PageView.builder(
+                        controller: _photoPages,
+                        itemCount: photos.length,
+                        onPageChanged: (i) => setState(() => _photoIndex = i),
+                        itemBuilder: (context, i) => GestureDetector(
+                          onTap: () => openPhotoGallery(
+                            context,
+                            urls: photos,
+                            initial: i,
+                            title: _person?.name ?? widget.personName,
+                            onPage: (p) => _photoPages?.jumpToPage(p),
+                          ),
+                          child: Center(
+                            child: AnimatedOpacity(
+                              duration: const Duration(milliseconds: 250),
+                              // Соседние приглушены: в фокусе текущее.
+                              opacity: i == _photoIndex ? 1 : 0.55,
+                              child: SizedBox(
+                                width: photoW,
+                                height: photoH,
+                                child: CachedNetworkImage(
+                                  imageUrl: photos[i],
+                                  fit: BoxFit.cover,
+                                  alignment: Alignment.topCenter,
+                                  placeholder: (c, _) =>
+                                      const SizedBox.shrink(),
+                                  errorWidget: (c, u, e) => _noPhoto(scheme),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+              if (photos.length > 1)
+                Positioned(
+                  right: (media.size.width - photoW) / 2 + 10,
+                  bottom: 56,
+                  child: PhotoCounter(
+                    index: _photoIndex.clamp(0, photos.length - 1),
+                    total: photos.length,
                   ),
                 ),
-              ),
               // Сверху темнее: на фото лежат кнопки «назад» и «в избранное».
               Positioned(
                 top: 0,

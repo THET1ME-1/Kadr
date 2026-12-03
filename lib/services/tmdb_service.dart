@@ -218,6 +218,9 @@ class TmdbPerson {
   /// Крупное фото для шапки (h632). null, если фото у TMDB нет.
   final String? largePhotoUrl;
 
+  /// Все фото человека у TMDB (h632), основное первым — листалка в шапке.
+  final List<String> photos;
+
   /// Написания имени на других языках (`also_known_as`) — по ним ищем человека
   /// в базах, где имя записано иначе.
   final List<String> aliases;
@@ -234,6 +237,7 @@ class TmdbPerson {
     this.deathday,
     this.placeOfBirth,
     this.largePhotoUrl,
+    this.photos = const [],
     this.aliases = const [],
     this.department,
   });
@@ -253,6 +257,12 @@ class TmdbPerson {
   factory TmdbPerson.fromJson(Map<String, dynamic> j) {
     final profile = j['profile_path'] as String?;
     final bio = (j['biography'] as String?)?.trim();
+    // Фото из `append_to_response=images`; основное — первым, без повтора.
+    final paths = <String>{
+      ?profile,
+      for (final p in ((j['images'] as Map?)?['profiles'] as List? ?? []))
+        if (p is Map && p['file_path'] is String) p['file_path'] as String,
+    };
     return TmdbPerson(
       id: (j['id'] as num).toInt(),
       name: j['name'] as String? ?? '',
@@ -261,6 +271,7 @@ class TmdbPerson {
       largePhotoUrl: profile != null
           ? '${ApiConfig.tmdbProfileLargeBase}$profile'
           : null,
+      photos: [for (final p in paths) '${ApiConfig.tmdbProfileLargeBase}$p'],
       birthday: DateTime.tryParse(j['birthday'] as String? ?? ''),
       deathday: DateTime.tryParse(j['deathday'] as String? ?? ''),
       placeOfBirth: (j['place_of_birth'] as String?)?.trim(),
@@ -764,9 +775,14 @@ class TmdbService {
     if (_personCache.containsKey(personId)) return _personCache[personId];
     try {
       Future<Map<String, dynamic>?> fetch(String lang) async {
-        final uri = Uri.parse(
-          '${ApiConfig.tmdbBase}/person/$personId',
-        ).replace(queryParameters: {'language': lang});
+        final uri = Uri.parse('${ApiConfig.tmdbBase}/person/$personId')
+            .replace(
+              queryParameters: {
+                'language': lang,
+                // Фото для листалки в шапке — тем же запросом.
+                'append_to_response': 'images',
+              },
+            );
         final resp = await http
             .get(uri, headers: _headers)
             .timeout(const Duration(seconds: 12));
@@ -792,6 +808,7 @@ class TmdbService {
               deathday: person.deathday,
               placeOfBirth: person.placeOfBirth ?? fallback.placeOfBirth,
               largePhotoUrl: person.largePhotoUrl,
+              photos: person.photos,
               aliases: {...person.aliases, ...fallback.aliases}.toList(),
               department: person.department,
             );

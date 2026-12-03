@@ -151,17 +151,21 @@ http.Response _ok(Object body) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-/// Портрет для страницы человека: `build/preview/portrait.jpg`, если лежит
-/// (в гит не идёт — это чужое фото). Без него страница рисуется без фото.
-final _portrait = File('build/preview/portrait.jpg');
+/// Портреты для страницы человека: `build/preview/portrait*.jpg`, если лежат
+/// (в гит не идут — это чужие фото). Картинка отдаётся по имени из пути,
+/// без файла — основная.
+File _portrait(String path) {
+  final named = File('build/preview/${path.split('/').last}');
+  return named.existsSync() ? named : File('build/preview/portrait.jpg');
+}
 
 http.Response _fakeTmdb(http.Request request) {
   final path = request.url.path;
   final query = request.url.queryParameters['query'];
   if (path.endsWith('/search/multi')) return _ok(_multi);
-  if (path.contains('/t/p/') && _portrait.existsSync()) {
+  if (path.contains('/t/p/') && _portrait(path).existsSync()) {
     return http.Response.bytes(
-      _portrait.readAsBytesSync(),
+      _portrait(path).readAsBytesSync(),
       200,
       headers: {'content-type': 'image/jpeg'},
     );
@@ -175,6 +179,12 @@ http.Response _fakeTmdb(http.Request request) {
       'known_for_department': 'Acting',
       'profile_path': '/portrait.jpg',
       'biography': 'Джош Джеймс Бролин. Родился в 1968 году в Лос-Анджелесе.',
+      'images': {
+        'profiles': [
+          for (final f in ['portrait.jpg', 'portrait_2.jpg', 'portrait_3.jpg'])
+            {'file_path': '/$f'},
+        ],
+      },
     });
   }
   if (path.endsWith('/person/525/movie_credits')) {
