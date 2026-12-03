@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
 import '../services/tvtime_import_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/fit_text.dart';
 
 enum _Phase { idle, loading, done, error }
 
@@ -81,7 +82,7 @@ class _TvTimeImportScreenState extends State<TvTimeImportScreen>
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('tvtime_title')),
+        title: FitText(tr('tvtime_title')),
         automaticallyImplyLeading: _phase != _Phase.loading,
       ),
       body: SafeArea(

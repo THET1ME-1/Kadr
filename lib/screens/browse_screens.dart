@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/biography_block.dart';
 import '../widgets/facts_section.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/infinite_grid.dart';
 import '../widgets/movie_cards.dart';
 
@@ -24,10 +25,11 @@ class GenreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(genreName)),
+      appBar: AppBar(title: FitText(genreName)),
       body: ListenableBuilder(
         listenable: MovieRepository.instance,
         builder: (context, _) => InfiniteGrid<TmdbMovie>(
+          textExtra: DiscoverMovieCard.textHeight(context),
           loader: (page) =>
               TmdbService.discoverMovies(page: page, genreId: genreId),
           itemBuilder: (context, m, w) =>

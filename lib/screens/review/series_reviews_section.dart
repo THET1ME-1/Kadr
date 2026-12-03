@@ -11,6 +11,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/score.dart';
 import '../../utils/season_reviews.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/review/review_parts.dart';
 import '../../widgets/review/review_rows.dart';
 import '../../widgets/review/reviews_table.dart';
@@ -468,7 +469,7 @@ class _SummaryState extends State<_Summary> {
                       await widget.repo.setSeriesScoreSource(
                           series.tvShowId, SeriesScoreSource.reviews);
                     },
-                    child: Text(
+                    child: FitText(
                         trf('rvs_set_series', {'v': rv.toStringAsFixed(1)})),
                   ),
                 ),

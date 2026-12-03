@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import '../../services/movie_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+import '../../widgets/fit_text.dart';
 
 /// Компактная «важная» статистика профиля (своего или друга) — самое интересное
 /// из экрана «Статистика»: часы просмотра, ключевые плитки и топ жанров. Считает
@@ -113,7 +114,7 @@ class ProfileStats extends StatelessWidget {
                 's': '${s.seriesCount}',
                 'e': '${s.episodes}'
               }),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   fontFamily: AppTheme.bodyFont,
@@ -123,6 +124,13 @@ class ProfileStats extends StatelessWidget {
       ),
     );
   }
+
+  static const _labelStyle =
+      TextStyle(fontFamily: AppTheme.bodyFont, fontSize: 11);
+
+  /// Подпись плитки может ужаться до этой доли кегля, дальше плитки встают
+  /// по две.
+  static const _labelMinScale = 0.85;
 
   Widget _tiles(BuildContext context, _Compact s) {
     final tiles = <(IconData, String, String)>[
@@ -135,14 +143,28 @@ class ProfileStats extends StatelessWidget {
       ),
       (Icons.favorite_rounded, '${s.favorites}', tr('stat_favorites')),
     ];
-    return Row(
-      children: [
-        for (var i = 0; i < tiles.length; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
-          Expanded(child: _tile(context, tiles[i], i)),
-        ],
-      ],
-    );
+    Widget row(int from, int to) => Row(
+          children: [
+            for (var i = from; i < to; i++) ...[
+              if (i > from) const SizedBox(width: 10),
+              Expanded(child: _tile(context, tiles[i], i)),
+            ],
+          ],
+        );
+    // Четыре в ряд, пока подписи влезают; на узком телефоне или с крупным
+    // шрифтом — две строки по две, иначе «Фильмов» превращалось в «Филь…».
+    return LayoutBuilder(builder: (context, c) {
+      final style = DefaultTextStyle.of(context).style.merge(_labelStyle);
+      final scaler = MediaQuery.textScalerOf(context);
+      // Место под подпись в плитке четвёртого ряда: минус поля по 12.
+      final room = (c.maxWidth - 30) / 4 - 24;
+      final fits = tiles.every((t) =>
+          textWidth(t.$3, style, scaler: scaler) * _labelMinScale <= room);
+      if (fits) return row(0, tiles.length);
+      return Column(
+        children: [row(0, 2), const SizedBox(height: 10), row(2, 4)],
+      );
+    });
   }
 
   Widget _tile(BuildContext context, (IconData, String, String) t, int i) {
@@ -183,13 +205,9 @@ class ProfileStats extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(t.$3,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontFamily: AppTheme.bodyFont,
-                  fontSize: 11,
-                  color: fg.withValues(alpha: 0.85))),
+          FitText(t.$3,
+              minScale: _labelMinScale,
+              style: _labelStyle.copyWith(color: fg.withValues(alpha: 0.85))),
         ],
       ),
     );

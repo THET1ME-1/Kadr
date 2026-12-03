@@ -12,6 +12,7 @@ import '../services/movie_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../utils/score.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/poster.dart';
 
 /// «Кинокод года» — красивый шареабельный итог года из данных библиотеки.
@@ -73,7 +74,7 @@ class _WrappedScreenState extends State<WrappedScreen> {
     final stats = _YearStats.forYear(MovieRepository.instance, _year);
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('wrapped_title')),
+        title: FitText(tr('wrapped_title')),
         actions: [
           if (stats.total > 0)
             IconButton(

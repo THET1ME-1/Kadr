@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import 'fit_text.dart';
 import 'reveal.dart';
 
 /// Каркас экранов настроек, перенесённый из Togetherly.
@@ -37,7 +38,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: FitText(title)),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,

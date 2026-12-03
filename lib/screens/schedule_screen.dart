@@ -7,6 +7,7 @@ import '../services/tmdb_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/poster.dart';
 import 'series_screen.dart';
 
@@ -68,7 +69,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('drawer_schedule'))),
+      appBar: AppBar(title: FitText(tr('drawer_schedule'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty

@@ -16,6 +16,7 @@ import '../services/share_intent.dart';
 import '../services/update_service.dart';
 import '../services/youtube_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/update_sheet.dart';
 import '../widgets/user_avatar.dart';
@@ -342,7 +343,7 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
       // берут нижний отступ из MediaQuery (см. bottomListTail).
       extendBody: floating,
       appBar: AppBar(
-        title: Text(tabs[_index].title),
+        title: FitText(tabs[_index].title),
         actions: [
           if (onLibrary) _viewModeButton(context),
           // Настройки отделены от профиля, вход к ним держим под рукой.

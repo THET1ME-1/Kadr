@@ -5,6 +5,7 @@ import '../services/app_icon_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_icon_preview.dart';
 import '../widgets/color_picker_sheet.dart';
+import '../widgets/fit_text.dart';
 
 /// «Своя иконка»: любые цвета фона и знака → ярлык на рабочем столе.
 ///
@@ -78,7 +79,7 @@ class _CustomIconScreenState extends State<CustomIconScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('custom_icon'))),
+      appBar: AppBar(title: FitText(tr('custom_icon'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

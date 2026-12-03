@@ -10,6 +10,7 @@ import '../../services/social/social_api.dart';
 import '../../services/social/social_controller.dart';
 import '../../services/tmdb_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/poster.dart';
 import '../../widgets/user_avatar.dart';
 import 'auth_screen.dart';
@@ -68,7 +69,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
     final list = _list;
     return Scaffold(
       appBar: AppBar(
-        title: Text(list?.name ?? widget.initialName),
+        title: FitText(list?.name ?? widget.initialName),
         actions: [
           IconButton(
             icon: const Icon(Icons.person_add_alt_1_rounded),

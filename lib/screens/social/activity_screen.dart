@@ -9,6 +9,7 @@ import '../../services/tmdb_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/score.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/poster.dart';
 import '../../widgets/user_avatar.dart';
 import '../review/review_screen.dart';
@@ -170,7 +171,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('activity_title'))),
+      appBar: AppBar(title: FitText(tr('activity_title'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : (_events.isEmpty && _recs.isEmpty && _fromFriends.isEmpty)
@@ -324,7 +325,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         _dismissRec(r);
                       },
                       icon: const Icon(Icons.bookmark_add_rounded, size: 18),
-                      label: Text(tr('sl_add_to_watchlist')),
+                      label: FitText(tr('sl_add_to_watchlist')),
                     ),
                   ),
                   const SizedBox(width: 8),

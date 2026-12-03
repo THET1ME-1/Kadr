@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import '../../services/movie_repository.dart';
 import '../../services/tmdb_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/movie_cards.dart';
 
 /// «Похоже на твой вкус»: рекомендации TMDB, построенные из фильмов, которые ты
@@ -88,7 +89,7 @@ class _ForYouScreenState extends State<ForYouScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('for_you_title'))),
+      appBar: AppBar(title: FitText(tr('for_you_title'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _noSeeds

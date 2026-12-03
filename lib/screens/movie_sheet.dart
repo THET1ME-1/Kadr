@@ -19,7 +19,9 @@ import '../utils/format.dart';
 import '../utils/movie_reviews.dart';
 import '../utils/score.dart';
 import '../widgets/action_group.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/movie_cards.dart' show statusBadges;
+import '../widgets/person_card.dart';
 import '../widgets/pop_icon.dart';
 import '../widgets/favorite_character.dart';
 import '../widgets/poster.dart';
@@ -281,10 +283,12 @@ class _MovieScreenState extends State<MovieScreen> {
                     children: [
                       GestureDetector(
                         onLongPress: () => _copy(m.displayTitle),
-                        child: Text(
+                        child: FitText(
                           m.displayTitle,
                           maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
+                          // Одно длинное слово на крупном шрифте: лучше мельче,
+                          // чем разрыв посреди слова.
+                          minScale: 0.45,
                           style: const TextStyle(
                             fontFamily: AppTheme.displayFont,
                             fontWeight: FontWeight.w800,
@@ -651,7 +655,7 @@ class _MovieScreenState extends State<MovieScreen> {
         _sectionTitle(scheme, tr('cast')),
         const SizedBox(height: 12),
         SizedBox(
-          height: 148,
+          height: PersonCard.rowHeight(context),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: d.cast.length,
@@ -785,68 +789,8 @@ class _MovieScreenState extends State<MovieScreen> {
     ),
   );
 
-  Widget _castCard(ColorScheme scheme, TmdbCast c) {
-    return SizedBox(
-      width: 84,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: scheme.surfaceContainerHighest,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: c.photoUrl != null
-                ? CachedNetworkImage(
-                    imageUrl: c.photoUrl!,
-                    fit: BoxFit.cover,
-                    memCacheWidth: (72 * MediaQuery.devicePixelRatioOf(context))
-                        .round(),
-                    errorWidget: (ctx, u, e) => Icon(
-                      Icons.person_rounded,
-                      color: scheme.onSurfaceVariant,
-                      size: 34,
-                    ),
-                  )
-                : Icon(
-                    Icons.person_rounded,
-                    color: scheme.onSurfaceVariant,
-                    size: 34,
-                  ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            c.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTheme.bodyFont,
-              fontWeight: FontWeight.w600,
-              fontSize: 11.5,
-              height: 1.1,
-              color: scheme.onSurface,
-            ),
-          ),
-          if (c.character != null && c.character!.isNotEmpty)
-            Text(
-              c.character!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppTheme.bodyFont,
-                fontSize: 10.5,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget _castCard(ColorScheme scheme, TmdbCast c) =>
+      PersonCard(name: c.name, photoUrl: c.photoUrl, subtitle: c.character);
 
   Widget _fact(ColorScheme scheme, IconData icon, String label, String value) =>
       Padding(
@@ -1436,7 +1380,7 @@ class _MovieScreenState extends State<MovieScreen> {
       icon: Icon(
           paused != null ? Icons.task_alt_rounded : Icons.add_task_rounded),
       // Брошенный фильм ещё не досмотрен: «Отметить просмотр».
-      label: Text(tr(paused != null
+      label: FitText(tr(paused != null
           ? 'drop_finished'
           : (m.isWatched ? 'watch_again' : 'mark_watched'))),
       style: items.isEmpty

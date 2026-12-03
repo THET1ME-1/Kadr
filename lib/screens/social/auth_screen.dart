@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import '../../services/social/social_api.dart';
 import '../../services/social/social_controller.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/fit_text.dart';
 import 'recovery.dart';
 
 /// Понятный текст ошибки соц-слоя по её коду.
@@ -93,7 +94,9 @@ class _AuthScreenState extends State<AuthScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_register ? tr('social_register') : tr('social_login')),
+        title: FitText(
+          _register ? tr('social_register') : tr('social_login'),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),

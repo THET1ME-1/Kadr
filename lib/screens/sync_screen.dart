@@ -4,6 +4,7 @@ import '../l10n/strings.dart';
 import '../services/sync/webdav_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../widgets/fit_text.dart';
 
 /// Экран синхронизации между устройствами через WebDAV (Nextcloud / Яндекс.Диск
 /// / ownCloud). Двусторонний синк с умным слиянием — данные на сервере
@@ -120,7 +121,7 @@ class _SyncScreenState extends State<SyncScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('sync_title'))),
+      appBar: AppBar(title: FitText(tr('sync_title'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(

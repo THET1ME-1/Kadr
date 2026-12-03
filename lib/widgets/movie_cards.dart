@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/strings.dart';
 import '../models/library_entry.dart';
 import '../screens/movie_sheet.dart';
 import '../screens/series_screen.dart';
@@ -7,6 +8,7 @@ import '../services/movie_repository.dart';
 import '../services/tmdb_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/score.dart';
+import 'fit_text.dart';
 import 'poster.dart';
 import 'pressable.dart';
 
@@ -144,6 +146,17 @@ class DiscoverMovieCard extends StatelessWidget {
   final double width;
   const DiscoverMovieCard({super.key, required this.movie, required this.width});
 
+  /// Высота подписи под постером у этой карточки и у [DiscoverSeriesCard]:
+  /// отступ, название в две строки, строка с оценкой и годом. Растёт вместе
+  /// с системным шрифтом: зашитые 48 dp на двухстрочном названии обрезали
+  /// год, а на крупном шрифте и половину названия.
+  static double textHeight(BuildContext context) {
+    final s = MediaQuery.textScalerOf(context);
+    final title = s.scale(13) * 1.1 * 2;
+    final meta = s.scale(12) * 1.4;
+    return (6 + title + 2 + (meta > 14 ? meta : 14) + 2).ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -167,9 +180,8 @@ class DiscoverMovieCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(movie.title,
+            FitText(movie.title,
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontFamily: AppTheme.displayFont,
                     fontWeight: FontWeight.w700,
@@ -208,8 +220,14 @@ class DiscoverMovieCard extends StatelessWidget {
 class DiscoverSeriesCard extends StatelessWidget {
   final TmdbSeries series;
   final double width;
+
+  /// Подписать «Сериал» после года — для смешанной выдачи поиска.
+  final bool showKind;
   const DiscoverSeriesCard(
-      {super.key, required this.series, required this.width});
+      {super.key,
+      required this.series,
+      required this.width,
+      this.showKind = false});
 
   @override
   Widget build(BuildContext context) {
@@ -298,9 +316,8 @@ class DiscoverSeriesCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(series.title,
+            FitText(series.title,
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontFamily: AppTheme.displayFont,
                     fontWeight: FontWeight.w700,
@@ -326,6 +343,20 @@ class DiscoverSeriesCard extends StatelessWidget {
                           fontFamily: AppTheme.bodyFont,
                           fontSize: 12,
                           color: scheme.onSurfaceVariant)),
+                // В общей выдаче поиска фильмы и сериалы стоят вперемешку:
+                // сериал подписан словом, фильм — нет.
+                if (showKind)
+                  Flexible(
+                    child: Text(
+                        '${series.year != null ? ' · ' : ''}${tr('grid_series')}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontFamily: AppTheme.bodyFont,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            color: scheme.tertiary)),
+                  ),
               ],
             ),
           ],

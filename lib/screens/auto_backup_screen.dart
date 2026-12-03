@@ -5,6 +5,7 @@ import '../services/auto_backup_service.dart';
 import '../services/movie_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../widgets/fit_text.dart';
 import 'restore_dialog.dart';
 
 /// Настройки локальных автобекапов: папка, частота, «создать сейчас» и
@@ -131,7 +132,7 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('auto_backup'))),
+      appBar: AppBar(title: FitText(tr('auto_backup'))),
       body: ListenableBuilder(
         listenable: _svc,
         builder: (context, _) {

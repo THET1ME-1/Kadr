@@ -10,6 +10,7 @@ import '../../services/social/social_controller.dart';
 import '../../services/store.dart';
 import '../../services/tmdb_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/poster.dart';
 import '../../utils/roulette.dart';
 import '../movie_sheet.dart';
@@ -223,7 +224,7 @@ class _RouletteScreenState extends State<RouletteScreen> {
     final scheme = Theme.of(context).colorScheme;
     final pool = _pool;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('roulette_title'))),
+      appBar: AppBar(title: FitText(tr('roulette_title'))),
       body: Column(
         children: [
           const SizedBox(height: 12),

@@ -18,7 +18,9 @@ import '../utils/library_sort.dart';
 import '../utils/movie_reviews.dart';
 import '../utils/score.dart';
 import '../utils/series_finale.dart';
+import '../widgets/button_pair.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/movie_cards.dart' show droppedBadge, pausedBadge;
 import '../widgets/poster.dart';
@@ -1015,8 +1017,12 @@ class _LibraryTabState extends State<LibraryTab> {
     final rows = <_FeedRow>[];
     // Строки заходов только в списке: в постерах и баннерах их не видно.
     final list = widget.viewMode == LibraryViewMode.list;
-    List<_LibEntry> shown(List<_LibEntry> es) =>
-        list ? es : [for (final e in es) if (e.trace == null) e];
+    List<_LibEntry> shown(List<_LibEntry> es) => list
+        ? es
+        : [
+            for (final e in es)
+              if (e.trace == null) e,
+          ];
     void addEntries(List<_LibEntry> entries) {
       if (widget.viewMode == LibraryViewMode.posters) {
         for (var i = 0; i < entries.length; i += cols) {
@@ -1034,7 +1040,8 @@ class _LibraryTabState extends State<LibraryTab> {
       if (section.month != null) {
         final days = [
           for (final day in section.days!)
-            if (shown(day.value).isNotEmpty) MapEntry(day.key, shown(day.value)),
+            if (shown(day.value).isNotEmpty)
+              MapEntry(day.key, shown(day.value)),
         ];
         if (days.isEmpty) continue;
         rows.add(_FeedMonth(section.month!));
@@ -1114,7 +1121,9 @@ class _LibraryTabState extends State<LibraryTab> {
     ];
     // Строки заходов не просмотры: в счётчик не идут.
     _wmTotal = groups.fold<int>(
-        0, (s, g) => s + g.value.where((e) => e.part == null).length);
+      0,
+      (s, g) => s + g.value.where((e) => e.part == null).length,
+    );
     if (grouped) {
       final gs = [
         for (final g in groups)
@@ -1154,8 +1163,12 @@ class _LibraryTabState extends State<LibraryTab> {
     // номера не получают и пересмотром не считаются.
     final ordinal = movie.fullOrdinalOf(viewing);
     final rewatchNum = (movie.isRewatched && ordinal > 1) ? ordinal : null;
-    return _LibEntry.movie(movie,
-        viewing: viewing, rewatchNumber: rewatchNum, trace: e.part);
+    return _LibEntry.movie(
+      movie,
+      viewing: viewing,
+      rewatchNumber: rewatchNum,
+      trace: e.part,
+    );
   }
 
   void _sortEntries(List<_LibEntry> l) {
@@ -1257,8 +1270,12 @@ class _LibraryTabState extends State<LibraryTab> {
   /// read-only просмотр (без кнопок правки).
   void _openMovie(LibraryMovie m, {String? heroTag}) {
     if (widget.readOnly) {
-      showReadonlyMovieSheet(context, m,
-          author: widget.owner, repo: widget.repository);
+      showReadonlyMovieSheet(
+        context,
+        m,
+        author: widget.owner,
+        repo: widget.repository,
+      );
     } else {
       showMovieSheet(context, m, heroTag: heroTag);
     }
@@ -1267,8 +1284,12 @@ class _LibraryTabState extends State<LibraryTab> {
   /// Открыть сериал: свой — экран сериала; друга — read-only просмотр.
   void _openSeries(LibrarySeries s, {String? heroTag}) {
     if (widget.readOnly) {
-      showReadonlySeriesSheet(context, s,
-          author: widget.owner, repo: widget.repository);
+      showReadonlySeriesSheet(
+        context,
+        s,
+        author: widget.owner,
+        repo: widget.repository,
+      );
     } else {
       Navigator.of(context).push(
         MaterialPageRoute(
@@ -1307,7 +1328,8 @@ class _LibraryTabState extends State<LibraryTab> {
           ? e.session!.episodes.first
           : null;
       final viewId = firstEp?.eventViewId;
-      final canDiary = diaryOn &&
+      final canDiary =
+          diaryOn &&
           firstEp?.season != null &&
           firstEp?.number != null &&
           viewId != null;
@@ -1457,7 +1479,8 @@ class _LibraryTabState extends State<LibraryTab> {
       return _BannerCell(
         title: s.displayTitle,
         posterUrl: s.displayPoster,
-        subtitle: '${e.session!.rangeLabel} · ${e.session!.count} '
+        subtitle:
+            '${e.session!.rangeLabel} · ${e.session!.count} '
             '${s.isYouTube ? tr('yt_issues_short') : 'сер.'}',
         score: e.session!.avgScore ?? e.session!.series.displayScore,
         favorite: s.favorite,
@@ -1511,45 +1534,60 @@ class _LibraryTabState extends State<LibraryTab> {
 
   Widget _filterBar() {
     final scheme = Theme.of(context).colorScheme;
+    final segs = [
+      (_WatchedFilter.all, tr('filter_all')),
+      (_WatchedFilter.movies, tr('filter_movies')),
+      (_WatchedFilter.series, tr('filter_series')),
+    ];
+    // Обычная ширина вкладки: подпись плюс поля по 18 dp.
+    final labelStyle = DefaultTextStyle.of(context).style.merge(_segLabel);
+    final scaler = MediaQuery.textScalerOf(context);
+    final natural = [
+      for (final s in segs) textWidth(s.$2, labelStyle, scaler: scaler) + 36,
+    ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 2),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 2),
       child: Row(
         children: [
+          // Три вкладки всегда видны целиком. Есть место — каждая своей
+          // обычной ширины; на узком телефоне ужимаются вместе, по доле
+          // своей подписи, а не уезжают за край прокрутки.
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              // Подложка без обводки — как у поля поиска; выбранная вкладка
-              // залита активным цветом темы (как кнопка «Добавить»).
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(22),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: natural.fold<double>(8, (a, b) => a + b),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _segChip(scheme, _WatchedFilter.all, tr('filter_all')),
-                    _segChip(
-                      scheme,
-                      _WatchedFilter.movies,
-                      tr('filter_movies'),
-                    ),
-                    _segChip(
-                      scheme,
-                      _WatchedFilter.series,
-                      tr('filter_series'),
-                    ),
-                  ],
+                // Подложка без обводки — как у поля поиска; выбранная вкладка
+                // залита активным цветом темы (как кнопка «Добавить»).
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < segs.length; i++)
+                        _segChip(
+                          scheme,
+                          segs[i].$1,
+                          segs[i].$2,
+                          flex: natural[i].round(),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           if (widget.mode == LibraryMode.watchlist && !widget.readOnly)
             IconButton(
               icon: const Icon(Icons.casino_rounded),
               tooltip: tr('roulette_title'),
+              visualDensity: _barDensity,
               onPressed: _openRoulette,
             ),
           _filterButton(),
@@ -1559,28 +1597,50 @@ class _LibraryTabState extends State<LibraryTab> {
     );
   }
 
-  Widget _segChip(ColorScheme scheme, _WatchedFilter val, String label) {
+  static const _segLabel = TextStyle(
+    fontFamily: AppTheme.bodyFont,
+    fontWeight: FontWeight.w700,
+    fontSize: 13.5,
+  );
+
+  /// Значки рядом с вкладками на узком телефоне плотнее (40 dp вместо 48):
+  /// так вкладкам остаётся место под подписи.
+  VisualDensity get _barDensity => MediaQuery.sizeOf(context).width < 400
+      ? VisualDensity.compact
+      : VisualDensity.standard;
+
+  /// [flex] — обычная ширина вкладки: «Все» не забирает треть ряда у
+  /// «Сериалов», когда ряд ужимается.
+  Widget _segChip(
+    ColorScheme scheme,
+    _WatchedFilter val,
+    String label, {
+    required int flex,
+  }) {
     final selected = _filter == val;
-    return GestureDetector(
-      onTap: () => setState(() => _filter = val),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-        decoration: BoxDecoration(
-          // Тот же цвет, что у primary-действий приложения (FAB «Добавить»).
-          color: selected ? scheme.primaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: AppTheme.bodyFont,
-            fontWeight: FontWeight.w700,
-            fontSize: 13.5,
-            color: selected
-                ? scheme.onPrimaryContainer
-                : scheme.onSurfaceVariant,
+    return Expanded(
+      flex: flex,
+      child: GestureDetector(
+        onTap: () => setState(() => _filter = val),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+          decoration: BoxDecoration(
+            // Тот же цвет, что у primary-действий приложения (FAB «Добавить»).
+            color: selected ? scheme.primaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Center(
+            heightFactor: 1,
+            child: FitText(
+              label,
+              style: _segLabel.copyWith(
+                color: selected
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
       ),
@@ -1590,6 +1650,7 @@ class _LibraryTabState extends State<LibraryTab> {
   Widget _sortButton() => PopupMenuButton<LibSort>(
     icon: const Icon(Icons.sort_rounded),
     tooltip: tr('sort'),
+    style: ButtonStyle(visualDensity: _barDensity),
     onSelected: _setSort,
     itemBuilder: (context) => [
       for (final s in LibSort.values)
@@ -1632,12 +1693,13 @@ class _LibraryTabState extends State<LibraryTab> {
         IconButton(
           icon: const Icon(Icons.tune_rounded),
           tooltip: tr('filters'),
+          visualDensity: _barDensity,
           onPressed: _openFilterSheet,
         ),
         if (_hasAnyFilter)
           Positioned(
-            right: 8,
-            top: 8,
+            right: _barDensity == VisualDensity.compact ? 6 : 8,
+            top: _barDensity == VisualDensity.compact ? 6 : 8,
             child: Container(
               width: 10,
               height: 10,
@@ -1680,9 +1742,17 @@ class _LibraryTabState extends State<LibraryTab> {
     // На случай, если сохранённый диапазон вышел за границы новой библиотеки.
     range = RangeValues(range.start.clamp(loY, hiY), range.end.clamp(loY, hiY));
 
+    // Лист прокручивается целиком, кнопки внизу стоят на месте. Раньше жанры
+    // жили в своём окошке на треть экрана: на телефоне с крупным масштабом
+    // оно резало ряды чипов пополам, а «Применить» переносилось на две строки.
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      // Сверху остаётся полоса затемнения: тап по ней закрывает лист.
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
       backgroundColor: scheme.surfaceContainer,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -1690,7 +1760,7 @@ class _LibraryTabState extends State<LibraryTab> {
       builder: (sheetCtx) => StatefulBuilder(
         builder: (sheetCtx, setSheet) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1715,185 +1785,185 @@ class _LibraryTabState extends State<LibraryTab> {
                     color: scheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  tr('filter_actor'),
-                  style: TextStyle(
-                    fontFamily: AppTheme.displayFont,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: scheme.primary,
-                  ),
-                ),
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: actor == null
-                      ? ActionChip(
-                          avatar: const Icon(
-                            Icons.person_search_rounded,
-                            size: 18,
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(top: 8, bottom: 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('filter_actor'),
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFont,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            color: scheme.primary,
                           ),
-                          label: Text(tr('filter_actor_pick')),
-                          backgroundColor: scheme.surfaceContainerHigh,
-                          side: BorderSide.none,
-                          labelStyle: TextStyle(
-                            fontFamily: AppTheme.bodyFont,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          onPressed: () async {
-                            final picked = await _pickActor(sheetCtx);
-                            if (picked == null || !sheetCtx.mounted) return;
-                            setSheet(() => actor = picked);
-                          },
-                        )
-                      : InputChip(
-                          avatar: const Icon(Icons.person_rounded, size: 18),
-                          label: Text(actor!.name),
-                          selected: true,
-                          showCheckmark: false,
-                          selectedColor: scheme.secondaryContainer,
-                          side: BorderSide.none,
-                          labelStyle: TextStyle(
-                            fontFamily: AppTheme.bodyFont,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                            color: scheme.onSecondaryContainer,
-                          ),
-                          onDeleted: () => setSheet(() => actor = null),
                         ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  tr('filter_genres'),
-                  style: TextStyle(
-                    fontFamily: AppTheme.displayFont,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: scheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (genres.isEmpty)
-                  Text(
-                    tr('filter_genres_loading'),
-                    style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(sheetCtx).size.height * 0.35,
-                    ),
-                    child: SingleChildScrollView(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final g in genres)
-                            FilterChip(
-                              label: Text('${capitalize(g)} · ${counts[g]}'),
-                              selected: sel.contains(g),
-                              onSelected: (v) => setSheet(
-                                () => v ? sel.add(g) : sel.remove(g),
-                              ),
-                              showCheckmark: false,
-                              labelStyle: TextStyle(
-                                fontFamily: AppTheme.bodyFont,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
-                                color: sel.contains(g)
-                                    ? scheme.onSecondaryContainer
-                                    : scheme.onSurfaceVariant,
-                              ),
-                              selectedColor: scheme.secondaryContainer,
-                              backgroundColor: scheme.surfaceContainerHigh,
-                              side: BorderSide.none,
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: actor == null
+                              ? ActionChip(
+                                  avatar: const Icon(
+                                    Icons.person_search_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(tr('filter_actor_pick')),
+                                  backgroundColor: scheme.surfaceContainerHigh,
+                                  side: BorderSide.none,
+                                  labelStyle: TextStyle(
+                                    fontFamily: AppTheme.bodyFont,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12.5,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  onPressed: () async {
+                                    final picked = await _pickActor(sheetCtx);
+                                    if (picked == null || !sheetCtx.mounted) {
+                                      return;
+                                    }
+                                    setSheet(() => actor = picked);
+                                  },
+                                )
+                              : InputChip(
+                                  avatar: const Icon(
+                                    Icons.person_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(actor!.name),
+                                  selected: true,
+                                  showCheckmark: false,
+                                  selectedColor: scheme.secondaryContainer,
+                                  side: BorderSide.none,
+                                  labelStyle: TextStyle(
+                                    fontFamily: AppTheme.bodyFont,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12.5,
+                                    color: scheme.onSecondaryContainer,
+                                  ),
+                                  onDeleted: () => setSheet(() => actor = null),
+                                ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          tr('filter_genres'),
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFont,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            color: scheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (genres.isEmpty)
+                          Text(
+                            tr('filter_genres_loading'),
+                            style: TextStyle(
+                              fontFamily: AppTheme.bodyFont,
+                              fontSize: 13,
+                              color: scheme.onSurfaceVariant,
                             ),
+                          )
+                        else
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final g in genres)
+                                FilterChip(
+                                  label: Text(
+                                    '${capitalize(g)} · ${counts[g]}',
+                                  ),
+                                  selected: sel.contains(g),
+                                  onSelected: (v) => setSheet(
+                                    () => v ? sel.add(g) : sel.remove(g),
+                                  ),
+                                  showCheckmark: false,
+                                  labelStyle: TextStyle(
+                                    fontFamily: AppTheme.bodyFont,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12.5,
+                                    color: sel.contains(g)
+                                        ? scheme.onSecondaryContainer
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                  selectedColor: scheme.secondaryContainer,
+                                  backgroundColor: scheme.surfaceContainerHigh,
+                                  side: BorderSide.none,
+                                ),
+                            ],
+                          ),
+                        if (hasYears) ...[
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Text(
+                                tr('filter_year'),
+                                style: TextStyle(
+                                  fontFamily: AppTheme.displayFont,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '${range.start.round()} – ${range.end.round()}',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.bodyFont,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                          RangeSlider(
+                            min: loY,
+                            max: hiY,
+                            divisions: (hiY - loY).round().clamp(1, 200),
+                            values: range,
+                            labels: RangeLabels(
+                              '${range.start.round()}',
+                              '${range.end.round()}',
+                            ),
+                            onChanged: (v) => setSheet(() => range = v),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   ),
-                if (hasYears) ...[
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Text(
-                        tr('filter_year'),
-                        style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          color: scheme.primary,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '${range.start.round()} – ${range.end.round()}',
-                        style: TextStyle(
-                          fontFamily: AppTheme.bodyFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                  RangeSlider(
-                    min: loY,
-                    max: hiY,
-                    divisions: (hiY - loY).round().clamp(1, 200),
-                    values: range,
-                    labels: RangeLabels(
-                      '${range.start.round()}',
-                      '${range.end.round()}',
-                    ),
-                    onChanged: (v) => setSheet(() => range = v),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () {
-                          Navigator.pop(sheetCtx);
-                          setState(() {
-                            _genreFilter.clear();
-                            _yearFilter = null;
-                            _actorFilter = null;
-                          });
-                        },
-                        child: Text(tr('reset')),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          Navigator.pop(sheetCtx);
-                          setState(() {
-                            _actorFilter = actor;
-                            _genreFilter
-                              ..clear()
-                              ..addAll(sel);
-                            // Полный диапазон = без фильтра по году.
-                            _yearFilter =
-                                (!hasYears ||
-                                    (range.start <= loY && range.end >= hiY))
-                                ? null
-                                : range;
-                          });
-                        },
-                        child: Text(tr('apply')),
-                      ),
-                    ),
-                  ],
+                ),
+                const SizedBox(height: 12),
+                ButtonPair(
+                  secondaryLabel: tr('reset'),
+                  onSecondary: () {
+                    Navigator.pop(sheetCtx);
+                    setState(() {
+                      _genreFilter.clear();
+                      _yearFilter = null;
+                      _actorFilter = null;
+                    });
+                  },
+                  primaryLabel: tr('apply'),
+                  onPrimary: () {
+                    Navigator.pop(sheetCtx);
+                    setState(() {
+                      _actorFilter = actor;
+                      _genreFilter
+                        ..clear()
+                        ..addAll(sel);
+                      // Полный диапазон = без фильтра по году.
+                      _yearFilter =
+                          (!hasYears ||
+                              (range.start <= loY && range.end >= hiY))
+                          ? null
+                          : range;
+                    });
+                  },
                 ),
               ],
             ),
@@ -2388,10 +2458,9 @@ class _PosterCell extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
+          FitText(
             title,
             maxLines: 2,
-            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTheme.displayFont,
               fontWeight: FontWeight.w700,
@@ -2480,10 +2549,9 @@ class _BannerCell extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
+                      FitText(
                         title,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontFamily: AppTheme.displayFont,
                           fontWeight: FontWeight.w800,
@@ -2792,8 +2860,8 @@ class _SeriesSessionCard extends StatelessWidget {
                     child: Icon(
                       ms == null
                           ? (s.isYouTube
-                              ? Icons.smart_display_rounded
-                              : Icons.live_tv_rounded)
+                                ? Icons.smart_display_rounded
+                                : Icons.live_tv_rounded)
                           : finale
                           ? Icons.flag_rounded
                           : Icons.update_rounded,
@@ -2821,10 +2889,9 @@ class _SeriesSessionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  FitText(
                     s.displayTitle,
                     maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: AppTheme.displayFont,
                       fontWeight: FontWeight.w700,
@@ -2873,7 +2940,7 @@ class _SeriesSessionCard extends StatelessWidget {
                           ms != null
                               ? milestoneLine(ms, session)
                               : '${session.rangeLabel} · ${session.count} '
-                                  '${s.isYouTube ? tr('yt_issues_short') : 'сер.'}',
+                                    '${s.isYouTube ? tr('yt_issues_short') : 'сер.'}',
                           maxLines: ms != null ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -3113,18 +3180,27 @@ class _EpisodeRow extends StatelessWidget {
 
 /// Бейдж оценки. Если оценки нет: в «Буду смотреть» ([addMode]) — «+»
 /// (добавить просмотр), в «Просмотрено» — звезда (поставить оценку).
-Widget _scoreBadge(ColorScheme scheme, double? score,
-    {bool addMode = false, bool dropped = false}) {
+Widget _scoreBadge(
+  ColorScheme scheme,
+  double? score, {
+  bool addMode = false,
+  bool dropped = false,
+}) {
   // Брошенная попытка без оценки: надломленное сердце вместо пустой звезды.
   if (score == null && dropped) {
     return Container(
       width: 46,
       height: 46,
       alignment: Alignment.center,
-      decoration:
-          const BoxDecoration(color: kDroppedColor, shape: BoxShape.circle),
-      child: const Icon(Icons.heart_broken_rounded,
-          color: Colors.white, size: 22),
+      decoration: const BoxDecoration(
+        color: kDroppedColor,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(
+        Icons.heart_broken_rounded,
+        color: Colors.white,
+        size: 22,
+      ),
     );
   }
   if (score == null) {
@@ -3246,10 +3322,9 @@ class _MovieRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              FitText(
                 movie.displayTitle,
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: AppTheme.displayFont,
                   fontWeight: FontWeight.w700,
@@ -3376,10 +3451,10 @@ class _MovieRow extends StatelessWidget {
           color: selected
               ? scheme.primaryContainer
               : (drop != null
-                  ? dropTint(scheme)
-                  : pause != null
-                      ? pauseTint(scheme)
-                      : scheme.surfaceContainerHigh),
+                    ? dropTint(scheme)
+                    : pause != null
+                    ? pauseTint(scheme)
+                    : scheme.surfaceContainerHigh),
           borderRadius: BorderRadius.circular(22),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -3398,10 +3473,15 @@ class _MovieRow extends StatelessWidget {
                         Container(
                           margin: const EdgeInsets.only(top: 10),
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
-                            color: dropTint(scheme,
-                                base: scheme.surface, alpha: 0.08),
+                            color: dropTint(
+                              scheme,
+                              base: scheme.surface,
+                              alpha: 0.08,
+                            ),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: DropReasonPills(drop.reasons),
@@ -3521,8 +3601,9 @@ class _TraceRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final p = viewing.parts[part];
     final what = tr(part == 0 ? 'trace_started' : 'trace_continued');
-    final line =
-        p.toMin != null ? trf('trace_at', {'what': what, 'n': p.toMin!}) : what;
+    final line = p.toMin != null
+        ? trf('trace_at', {'what': what, 'n': p.toMin!})
+        : what;
     return Reveal(
       group: revealGroup,
       id: revealId,
@@ -3749,10 +3830,9 @@ class _WatchlistSeriesRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
+                        FitText(
                           series.displayTitle,
                           maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: AppTheme.displayFont,
                             fontWeight: FontWeight.w700,

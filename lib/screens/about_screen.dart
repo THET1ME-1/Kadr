@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/reveal.dart';
 
 /// Ссылка «Поддержать авторов» (Boosty).
@@ -51,7 +52,7 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('drawer_about'))),
+      appBar: AppBar(title: FitText(tr('drawer_about'))),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),

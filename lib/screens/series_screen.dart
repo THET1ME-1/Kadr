@@ -23,6 +23,9 @@ import '../utils/season_progress.dart';
 import '../utils/series_finale.dart';
 import '../services/youtube_service.dart';
 import '../widgets/action_group.dart';
+import '../widgets/button_pair.dart';
+import '../widgets/fit_text.dart';
+import '../widgets/person_card.dart';
 import '../widgets/series_progress.dart';
 import '../widgets/youtube_parts.dart';
 import '../widgets/facts_section.dart';
@@ -607,7 +610,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     color: scheme.primary)),
           ),
           SizedBox(
-            height: 148,
+            height: PersonCard.rowHeight(context),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: cast.length,
@@ -633,53 +636,8 @@ class _SeriesScreenState extends State<SeriesScreen> {
     );
   }
 
-  Widget _castCard(ColorScheme scheme, TmdbCast c) {
-    return SizedBox(
-      width: 84,
-      child: Column(
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-                shape: BoxShape.circle, color: scheme.surfaceContainerHighest),
-            clipBehavior: Clip.antiAlias,
-            child: c.photoUrl != null
-                ? CachedNetworkImage(
-                    imageUrl: c.photoUrl!,
-                    fit: BoxFit.cover,
-                    memCacheWidth:
-                        (72 * MediaQuery.devicePixelRatioOf(context)).round(),
-                    errorWidget: (ctx, u, e) => Icon(Icons.person_rounded,
-                        color: scheme.onSurfaceVariant, size: 34),
-                  )
-                : Icon(Icons.person_rounded,
-                    color: scheme.onSurfaceVariant, size: 34),
-          ),
-          const SizedBox(height: 6),
-          Text(c.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontFamily: AppTheme.bodyFont,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11.5,
-                  height: 1.1,
-                  color: scheme.onSurface)),
-          if (c.character != null && c.character!.isNotEmpty)
-            Text(c.character!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontFamily: AppTheme.bodyFont,
-                    fontSize: 10.5,
-                    color: scheme.onSurfaceVariant)),
-        ],
-      ),
-    );
-  }
+  Widget _castCard(ColorScheme scheme, TmdbCast c) =>
+      PersonCard(name: c.name, photoUrl: c.photoUrl, subtitle: c.character);
 
   // ------------------------------ шапка ------------------------------
 
@@ -754,9 +712,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(s.displayTitle,
+                      FitText(s.displayTitle,
                           maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
+                          // Одно длинное слово на крупном шрифте: лучше мельче,
+                          // чем «Improvizator / y».
+                          minScale: 0.45,
                           style: const TextStyle(
                               fontFamily: AppTheme.displayFont,
                               fontWeight: FontWeight.w800,
@@ -1964,27 +1924,18 @@ class _SeriesScreenState extends State<SeriesScreen> {
                   }),
                 ),
                 const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () {
-                        onCommit(null);
-                        Navigator.pop(sheetCtx);
-                      },
-                      child: Text(tr('remove_score')),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        onCommit(rated ? val : null);
-                        Navigator.pop(sheetCtx);
-                      },
-                      child: Text(tr('done')),
-                    ),
-                  ),
-                ]),
+                ButtonPair(
+                  secondaryLabel: tr('remove_score'),
+                  onSecondary: () {
+                    onCommit(null);
+                    Navigator.pop(sheetCtx);
+                  },
+                  primaryLabel: tr('done'),
+                  onPrimary: () {
+                    onCommit(rated ? val : null);
+                    Navigator.pop(sheetCtx);
+                  },
+                ),
               ],
             ),
           ),

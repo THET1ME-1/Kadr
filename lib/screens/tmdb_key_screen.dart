@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../services/api_keys.dart';
 import '../services/tmdb_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/fit_text.dart';
 import 'home_shell.dart';
 
 /// Экран ввода ПЕРСОНАЛЬНОГО ключа TMDB (и опционально kinopoisk.dev).
@@ -85,7 +86,7 @@ class _TmdbKeyScreenState extends State<TmdbKeyScreen> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: !widget.gate,
-          title: Text(tr('tmdb_key_title')),
+          title: FitText(tr('tmdb_key_title')),
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -297,7 +298,7 @@ class _TmdbKeyScreenState extends State<TmdbKeyScreen> {
                     onPressed: () => Navigator.pop(ctx, false),
                     style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14)),
-                    child: Text(tr('cancel')),
+                    child: FitText(tr('cancel')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -308,7 +309,7 @@ class _TmdbKeyScreenState extends State<TmdbKeyScreen> {
                         backgroundColor: scheme.error,
                         foregroundColor: scheme.onError,
                         padding: const EdgeInsets.symmetric(vertical: 14)),
-                    child: Text(tr('tmdb_skip_confirm')),
+                    child: FitText(tr('tmdb_skip_confirm')),
                   ),
                 ),
               ],

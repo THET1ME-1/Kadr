@@ -5,6 +5,7 @@ import '../../l10n/strings.dart';
 import '../../services/social/social_api.dart';
 import '../../services/social/social_controller.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/fit_text.dart';
 import 'auth_screen.dart';
 
 /// Показывает код восстановления (после регистрации/сброса/перегенерации).
@@ -160,7 +161,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('reset_title'))),
+      appBar: AppBar(title: FitText(tr('reset_title'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [

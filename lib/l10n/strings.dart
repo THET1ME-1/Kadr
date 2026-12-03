@@ -823,9 +823,12 @@ const Map<String, Map<String, String>> _strings = {
   },
   'search_hint': {'ru': 'Фильмы и сериалы…', 'en': 'Movies and series…'},
   'search_all_hint': {
-    'ru': 'Поиск по всей базе фильмов…',
-    'en': 'Search the whole movie database…',
+    'ru': 'Фильмы, сериалы, актёры…',
+    'en': 'Movies, series, actors…',
   },
+  // Разделы общей выдачи поиска в «Обзоре».
+  'search_people': {'ru': 'Люди', 'en': 'People'},
+  'search_titles': {'ru': 'Фильмы и сериалы', 'en': 'Movies and series'},
 
   // ---------------------------- Настройки ----------------------------
   'settings_title': {'ru': 'Настройки', 'en': 'Settings'},

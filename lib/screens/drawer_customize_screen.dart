@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
 import '../services/app_prefs.dart';
+import '../widgets/fit_text.dart';
 
 /// Иконка пункта меню (используется и в drawer, и в экране настройки).
 IconData drawerItemIcon(DrawerItem i) => switch (i) {
@@ -39,7 +40,7 @@ class DrawerCustomizeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPrefs.instance;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('drawer_customize'))),
+      appBar: AppBar(title: FitText(tr('drawer_customize'))),
       body: ListenableBuilder(
         listenable: p,
         builder: (context, _) {

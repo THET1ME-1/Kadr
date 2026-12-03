@@ -5,6 +5,7 @@ import '../l10n/strings.dart';
 import '../services/news_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/fit_text.dart';
 
 /// Раздел «Кино-новости»: лента из Google News RSS по языку интерфейса.
 /// Тап по новости открывает статью во внешнем браузере.
@@ -40,7 +41,7 @@ class _NewsScreenState extends State<NewsScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('drawer_news'))),
+      appBar: AppBar(title: FitText(tr('drawer_news'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty

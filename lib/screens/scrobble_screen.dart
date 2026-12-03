@@ -5,6 +5,7 @@ import '../l10n/strings.dart';
 import '../services/scrobble_service.dart';
 import '../services/social/social_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/fit_text.dart';
 import 'social/auth_screen.dart';
 
 /// Скробблинг Plex/Jellyfin/Kodi (Material 3): смотри в своём медиасервере —
@@ -66,7 +67,7 @@ class _ScrobbleScreenState extends State<ScrobbleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('scrobble_title'))),
+      appBar: AppBar(title: FitText(tr('scrobble_title'))),
       body: ListenableBuilder(
         listenable: SocialController.instance,
         builder: (context, _) => SocialController.instance.isLoggedIn

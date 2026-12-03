@@ -6,6 +6,7 @@ import '../services/movie_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/score.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/poster.dart';
 import 'movie_sheet.dart';
 import 'series_screen.dart';
@@ -19,7 +20,7 @@ class DroppedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = MovieRepository.instance;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('drawer_dropped'))),
+      appBar: AppBar(title: FitText(tr('drawer_dropped'))),
       body: ListenableBuilder(
         listenable: repo,
         builder: (context, _) {

@@ -8,6 +8,7 @@ import '../services/social/social_api.dart';
 import '../services/social/social_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/poster.dart';
 import '../widgets/reveal.dart';
 import 'delete_helpers.dart';
@@ -48,7 +49,7 @@ class ListsScreen extends StatelessWidget {
             ),
         ];
         return Scaffold(
-          appBar: AppBar(title: Text(tr('drawer_lists'))),
+          appBar: AppBar(title: FitText(tr('drawer_lists'))),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _createSheet(context, repo),
             icon: const Icon(Icons.add_rounded),
@@ -492,7 +493,7 @@ class _ListDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final empty = movies.isEmpty && series.isEmpty;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: FitText(title)),
       body: empty
           ? EmptyState(
               icon: Icons.list_alt_rounded,

@@ -282,11 +282,30 @@ class TmdbPersonHit {
   /// «Известен по» из `known_for`: без этого однофамильцев не различить.
   final List<String> knownFor;
 
+  /// `known_for_department` TMDB: Acting, Directing, Writing…
+  final String? department;
+
   const TmdbPersonHit({
     required this.id,
     required this.name,
     this.photoUrl,
     this.knownFor = const [],
+    this.department,
+  });
+}
+
+/// Страница общего поиска (`/search/multi`): фильмы и сериалы в порядке TMDB
+/// и люди отдельно.
+class TmdbMultiPage {
+  /// [TmdbMovie] и [TmdbSeries] вперемешку, как их отсортировал TMDB.
+  final List<Object> titles;
+  final List<TmdbPersonHit> people;
+  final int totalPages;
+
+  const TmdbMultiPage({
+    this.titles = const [],
+    this.people = const [],
+    this.totalPages = 0,
   });
 }
 
@@ -812,28 +831,88 @@ class TmdbService {
     final out = <TmdbPersonHit>[];
     for (final r in (data['results'] as List? ?? [])) {
       if (r is! Map) continue;
-      final j = r.cast<String, dynamic>();
-      final id = (j['id'] as num?)?.toInt();
-      final name = (j['name'] as String?)?.trim();
-      if (id == null || name == null || name.isEmpty) continue;
-      final photo = j['profile_path'] as String?;
-      final known = <String>[];
-      for (final k in (j['known_for'] as List? ?? [])) {
-        if (k is! Map) continue;
-        // У фильма название в `title`, у сериала — в `name`.
-        final t = ((k['title'] ?? k['name']) as String?)?.trim();
-        if (t != null && t.isNotEmpty) known.add(t);
-      }
-      out.add(
-        TmdbPersonHit(
-          id: id,
-          name: name,
-          photoUrl: photo != null ? '${ApiConfig.tmdbProfileBase}$photo' : null,
-          knownFor: known,
-        ),
-      );
+      final hit = _personHit(r.cast<String, dynamic>());
+      if (hit != null) out.add(hit);
     }
     return out;
+  }
+
+  static TmdbPersonHit? _personHit(Map<String, dynamic> j) {
+    final id = (j['id'] as num?)?.toInt();
+    final name = (j['name'] as String?)?.trim();
+    if (id == null || name == null || name.isEmpty) return null;
+    final photo = j['profile_path'] as String?;
+    final known = <String>[];
+    for (final k in (j['known_for'] as List? ?? [])) {
+      if (k is! Map) continue;
+      // У фильма название в `title`, у сериала — в `name`.
+      final t = ((k['title'] ?? k['name']) as String?)?.trim();
+      if (t != null && t.isNotEmpty) known.add(t);
+    }
+    return TmdbPersonHit(
+      id: id,
+      name: name,
+      photoUrl: photo != null ? '${ApiConfig.tmdbProfileBase}$photo' : null,
+      knownFor: known,
+      department: j['known_for_department'] as String?,
+    );
+  }
+
+  /// Общий поиск по фильмам, сериалам и людям одним запросом
+  /// (`/search/multi`). Сетевой сбой пробрасывается, как у лент: выдача
+  /// покажет «нет соединения» с повтором, а не «ничего не найдено».
+  static Future<TmdbMultiPage> searchMulti(String query, {int page = 1}) async {
+    final q = query.trim();
+    if (q.isEmpty) return const TmdbMultiPage();
+    final uri = Uri.parse('${ApiConfig.tmdbBase}/search/multi').replace(
+      queryParameters: {
+        'language': LocaleController.instance.tmdbLanguage,
+        // Как у поиска фильмов: полнота важнее, людей «18+» отсеем ниже.
+        'include_adult': 'true',
+        'query': q,
+        'page': '$page',
+      },
+    );
+    final http.Response resp;
+    try {
+      resp = await http
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 12));
+    } catch (e) {
+      debugPrint('tmdb search multi "$q": $e');
+      rethrow;
+    }
+    if (resp.statusCode != 200) return const TmdbMultiPage();
+    return parseMulti(
+      jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>,
+    );
+  }
+
+  /// Разбор `/search/multi`: фильмы и сериалы в одном списке в порядке TMDB,
+  /// люди отдельно. Людей из взрослой категории не показываем.
+  static TmdbMultiPage parseMulti(Map<String, dynamic> data) {
+    final titles = <Object>[];
+    final people = <TmdbPersonHit>[];
+    for (final r in (data['results'] as List? ?? [])) {
+      if (r is! Map) continue;
+      final j = r.cast<String, dynamic>();
+      if (j['id'] is! num) continue;
+      switch (j['media_type']) {
+        case 'movie':
+          titles.add(TmdbMovie.fromJson(j));
+        case 'tv':
+          titles.add(TmdbSeries.fromJson(j));
+        case 'person':
+          if (j['adult'] == true) continue;
+          final hit = _personHit(j);
+          if (hit != null) people.add(hit);
+      }
+    }
+    return TmdbMultiPage(
+      titles: titles,
+      people: people,
+      totalPages: (data['total_pages'] as num?)?.toInt() ?? 0,
+    );
   }
 
   /// Фильмография персоны (актёр/режиссёр) — все фильмы, где участвовал.

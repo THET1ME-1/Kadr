@@ -9,8 +9,10 @@ import '../services/movie_repository.dart';
 import '../services/tmdb_service.dart';
 import '../services/youtube_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/infinite_grid.dart';
 import '../widgets/movie_cards.dart';
+import 'search_results.dart';
 import 'youtube_add.dart';
 
 enum DiscoverMode { forYou, trending, nowPlaying }
@@ -114,6 +116,17 @@ class _DiscoverTabState extends State<DiscoverTab>
   }
 
   @override
+  void didUpdateWidget(covariant DiscoverTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // После поиска лента возвращается с открытой шапкой, даже если перед
+    // поиском её спрятала прокрутка.
+    if (oldWidget.query.trim() != _q && _headerHidden) {
+      _scrollAccum = 0;
+      _setHeader(hidden: false);
+    }
+  }
+
+  @override
   void dispose() {
     _tab.dispose();
     _headerCtl.dispose();
@@ -204,7 +217,6 @@ class _DiscoverTabState extends State<DiscoverTab>
       };
 
   Future<List<TmdbMovie>> _movieLoader(int page) async {
-    if (_q.isNotEmpty) return TmdbService.searchMovies(_q, page: page);
     List<TmdbMovie> list;
     if (_mActive) {
       list = await TmdbService.discoverMovies(
@@ -229,7 +241,6 @@ class _DiscoverTabState extends State<DiscoverTab>
   }
 
   Future<List<TmdbSeries>> _seriesLoader(int page) async {
-    if (_q.isNotEmpty) return TmdbService.searchTvShows(_q, page: page);
     List<TmdbSeries> list;
     if (_tActive) {
       list = await TmdbService.discoverTv(
@@ -294,10 +305,12 @@ class _DiscoverTabState extends State<DiscoverTab>
     if (YouTubeService.parseLink(_q) != null) {
       return YouTubeLinkResult(key: ValueKey(_q), text: _q);
     }
+    // Поиск один на всё: фильмы, сериалы и люди одной выдачей, без вкладок.
+    if (_q.isNotEmpty) return SearchResults(key: ValueKey(_q), query: _q);
     final scheme = Theme.of(context).colorScheme;
     final mKey =
-        'm|$_mode|$_q|${_mGenre?.id}|$_mYear|$_mSort|${_topMovieGenreId()}';
-    final tKey = 's|$_mode|$_q|${_tGenre?.id}|$_tYear|$_tSort';
+        'm|$_mode|${_mGenre?.id}|$_mYear|$_mSort|${_topMovieGenreId()}';
+    final tKey = 's|$_mode|${_tGenre?.id}|$_tYear|$_tSort';
     // Прокрутка ленты вниз плавно прячет шапку (переключатель + вкладки +
     // фильтры) — на «Обзоре» она занимала пол-экрана; вверх — возвращает.
     return NotificationListener<ScrollNotification>(
@@ -308,7 +321,7 @@ class _DiscoverTabState extends State<DiscoverTab>
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (_q.isEmpty) _modeToggle(scheme),
+                _modeToggle(scheme),
                 TabBar(
                   controller: _tab,
                   labelColor: scheme.primary,
@@ -337,14 +350,13 @@ class _DiscoverTabState extends State<DiscoverTab>
               children: [
                 Column(
                   children: [
-                    // Фильтры действуют на ленту; при поиске идёт глобальный
-                    // поиск по базе — панель скрываем.
-                    if (_q.isEmpty) _collapsible(_filterBar(movies: true)),
+                    _collapsible(_filterBar(movies: true)),
                     Expanded(
                       child: ListenableBuilder(
                         listenable: MovieRepository.instance,
                         builder: (context, _) => InfiniteGrid<TmdbMovie>(
                           reloadKey: mKey,
+                          textExtra: DiscoverMovieCard.textHeight(context),
                           loader: _movieLoader,
                           itemBuilder: (context, m, w) =>
                               DiscoverMovieCard(movie: m, width: w),
@@ -355,12 +367,13 @@ class _DiscoverTabState extends State<DiscoverTab>
                 ),
                 Column(
                   children: [
-                    if (_q.isEmpty) _collapsible(_filterBar(movies: false)),
+                    _collapsible(_filterBar(movies: false)),
                     Expanded(
                       child: ListenableBuilder(
                         listenable: MovieRepository.instance,
                         builder: (context, _) => InfiniteGrid<TmdbSeries>(
                           reloadKey: tKey,
+                          textExtra: DiscoverMovieCard.textHeight(context),
                           loader: _seriesLoader,
                           itemBuilder: (context, s, w) =>
                               DiscoverSeriesCard(series: s, width: w),
@@ -387,7 +400,7 @@ class _DiscoverTabState extends State<DiscoverTab>
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
             decoration: BoxDecoration(
               color: selected ? scheme.primaryContainer : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
@@ -400,15 +413,20 @@ class _DiscoverTabState extends State<DiscoverTab>
                     color: selected
                         ? scheme.onPrimaryContainer
                         : scheme.onSurfaceVariant),
-                const SizedBox(width: 8),
-                Text(label,
-                    style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurfaceVariant)),
+                const SizedBox(width: 6),
+                // На узком телефоне подпись ужимается, а не вылезает за
+                // таблетку.
+                Flexible(
+                  child: FitText(label,
+                      minScale: 0.75,
+                      style: TextStyle(
+                          fontFamily: AppTheme.bodyFont,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          color: selected
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurfaceVariant)),
+                ),
               ],
             ),
           ),

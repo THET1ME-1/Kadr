@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/viewing/diary_form.dart' show kDiaryPlaces;
 import '../utils/format.dart';
 import '../utils/score.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/poster.dart';
 import '../widgets/pressable.dart';
 import '../widgets/reveal.dart';
@@ -32,7 +33,7 @@ class StatisticsScreen extends StatelessWidget {
       builder: (context, _) {
         final s = _Stats.compute(repo);
         return Scaffold(
-          appBar: AppBar(title: Text(tr('drawer_stats'))),
+          appBar: AppBar(title: FitText(tr('drawer_stats'))),
           body: !s.hasData
               ? Center(
                   child: Text(tr('stat_empty'),
@@ -683,7 +684,8 @@ class StatisticsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(trf('wrapped_open', {'year': year}),
+                      FitText(trf('wrapped_open', {'year': year}),
+                          maxLines: 2,
                           style: TextStyle(
                               fontFamily: AppTheme.displayFont,
                               fontWeight: FontWeight.w800,
@@ -782,7 +784,7 @@ class StatisticsScreen extends StatelessWidget {
                       's': _fmtNum(s.seriesCount),
                       'e': _fmtNum(s.episodesWatched)
                     }),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontFamily: AppTheme.bodyFont,
@@ -874,9 +876,8 @@ class StatisticsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(t.$3,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              FitText(t.$3,
+                  minScale: 0.8,
                   style: TextStyle(
                       fontFamily: AppTheme.bodyFont,
                       fontSize: 12,

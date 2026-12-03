@@ -7,6 +7,7 @@ import '../services/tmdb_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/fit_text.dart';
 import '../widgets/poster.dart';
 import '../widgets/pressable.dart';
 import '../widgets/reveal.dart';
@@ -59,7 +60,7 @@ class _NowWatchingScreenState extends State<NowWatchingScreen> {
       builder: (context, _) {
         final series = repo.nowWatching;
         return Scaffold(
-          appBar: AppBar(title: Text(tr('now_watching'))),
+          appBar: AppBar(title: FitText(tr('now_watching'))),
           body: series.isEmpty
               ? EmptyState(
                   icon: Icons.live_tv_rounded,

@@ -14,6 +14,7 @@ import '../../services/social/social_api.dart';
 import '../../services/social/social_controller.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_controller.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/profile_banner.dart';
 import '../../widgets/user_avatar.dart';
 import '../statistics_screen.dart';
@@ -214,10 +215,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               Row(
                 children: [
                   Flexible(
-                    child: Text(
+                    child: FitText(
                       me.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      minScale: 0.75,
                       style: TextStyle(
                         fontFamily: AppTheme.displayFont,
                         fontWeight: FontWeight.w800,

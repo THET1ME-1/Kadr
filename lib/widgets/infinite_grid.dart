@@ -25,6 +25,10 @@ class InfiniteGrid<T> extends StatefulWidget {
   final double textExtra;
   final double minTile;
   final EdgeInsets padding;
+
+  /// Блок над сеткой, листается вместе с ней (люди в выдаче поиска). Свои
+  /// отступы задаёт сам.
+  final Widget? header;
   const InfiniteGrid({
     super.key,
     required this.loader,
@@ -33,6 +37,7 @@ class InfiniteGrid<T> extends StatefulWidget {
     this.textExtra = 48,
     this.minTile = 130,
     this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 96),
+    this.header,
   });
 
   @override
@@ -184,20 +189,25 @@ class _InfiniteGridState<T> extends State<InfiniteGrid<T>>
     }
     if (_items.isEmpty && _done) {
       final scheme = Theme.of(context).colorScheme;
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.search_off_rounded,
-                size: 52, color: scheme.onSurfaceVariant),
-            const SizedBox(height: 10),
-            Text(tr('nothing_found'),
-                style: const TextStyle(
-                    fontFamily: AppTheme.bodyFont, fontSize: 15)),
-            const SizedBox(height: 12),
-            FilledButton.tonal(onPressed: _reset, child: Text(tr('retry'))),
-          ],
-        ),
+      final empty = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.search_off_rounded,
+              size: 52, color: scheme.onSurfaceVariant),
+          const SizedBox(height: 10),
+          Text(tr('nothing_found'),
+              style: const TextStyle(
+                  fontFamily: AppTheme.bodyFont, fontSize: 15)),
+          const SizedBox(height: 12),
+          FilledButton.tonal(onPressed: _reset, child: Text(tr('retry'))),
+        ],
+      );
+      if (widget.header == null) return Center(child: empty);
+      // Нашлись только люди: шапка остаётся, под ней «ничего не найдено».
+      return ListView(
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 16),
+        children: [widget.header!, const SizedBox(height: 32), empty],
       );
     }
     return LayoutBuilder(builder: (context, c) {
@@ -212,6 +222,8 @@ class _InfiniteGridState<T> extends State<InfiniteGrid<T>>
           controller: _sc,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            if (widget.header != null)
+              SliverToBoxAdapter(child: widget.header),
             SliverPadding(
               // Под плавающим меню последний ряд должен выезжать над ним.
               padding: widget.padding.copyWith(

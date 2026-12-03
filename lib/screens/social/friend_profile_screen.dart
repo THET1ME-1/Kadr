@@ -5,6 +5,7 @@ import '../../models/social.dart';
 import '../../services/movie_repository.dart';
 import '../../services/social/social_controller.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/profile_banner.dart';
 import '../../widgets/user_avatar.dart';
 import '../library_tab.dart';
@@ -81,7 +82,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.user.displayName),
+          title: FitText(widget.user.displayName),
           actions: [
             IconButton(
                 onPressed: _cycleView,

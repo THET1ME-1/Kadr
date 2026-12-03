@@ -12,6 +12,7 @@ import '../../services/tmdb_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../utils/review_markdown.dart';
+import '../../widgets/fit_text.dart';
 import '../../widgets/review/markdown_view.dart';
 import '../../widgets/review/review_parts.dart';
 import '../../widgets/review/review_rows.dart';
@@ -580,7 +581,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(56)),
                 icon: const Icon(Icons.edit_rounded),
-                label: Text(tr('edit')),
+                label: FitText(tr('edit')),
               ),
             ),
             IconButton.filledTonal(
