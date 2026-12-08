@@ -10,7 +10,9 @@
     // Trakt client_id НЕ секретный (виден в каждом запросе). Приложение
     // берёт его через GET /trakt/config: смена ключа не требует нового APK.
     // Секрет Trakt с ноября 2026 для входа по коду не нужен.
-    "TRAKT_CLIENT_ID": "1fffef4018ee6291d28d2da754e83e832d662f4f98a7e583881544478334fafb"
+    // Регистрация Kadr (Development, id 286300) на developer.trakt.tv,
+    // аккаунт @TheTime001, GitHub THET1ME-1. Заведена 2026-12-08.
+    "TRAKT_CLIENT_ID": "24BbBVSg4LB6r2ENx0g65MtKbs_mGyy05LMw1OrBR6Q"
   },
   "triggers": {
     "crons": ["0 3 * * *"]

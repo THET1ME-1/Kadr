@@ -47,7 +47,6 @@ class ApiConfig {
   /// Здесь только запас на первый запуск без сети.
   static const String traktClientId = String.fromEnvironment(
     'TRAKT_CLIENT_ID',
-    defaultValue:
-        '1fffef4018ee6291d28d2da754e83e832d662f4f98a7e583881544478334fafb',
+    defaultValue: '24BbBVSg4LB6r2ENx0g65MtKbs_mGyy05LMw1OrBR6Q',
   );
 }
