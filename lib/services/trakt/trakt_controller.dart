@@ -128,6 +128,7 @@ class TraktController extends ChangeNotifier {
         TraktFailure.network => 'trakt_error_network',
         TraktFailure.unauthorized => 'trakt_reconnect',
         TraktFailure.appRejected => 'trakt_error_app',
+        TraktFailure.accountLimit => 'trakt_limit',
         TraktFailure.server => 'trakt_error_server',
       };
 
@@ -257,11 +258,27 @@ class TraktController extends ChangeNotifier {
             (tmdb: m.tmdbId!, rating: m.currentScore!.round().clamp(1, 10))
     ];
 
+    // Лимит бесплатного аккаунта у одного списка (чаще всего 250 в «буду
+    // смотреть») не должен оставлять без отправки историю и оценки.
+    var limited = false;
+    Future<void> step(Future<void> Function() send) async {
+      try {
+        await send();
+      } on TraktException catch (e) {
+        if (e.failure != TraktFailure.accountLimit) rethrow;
+        limited = true;
+      }
+    }
+
     try {
       final token = await _access();
-      if (watched.isNotEmpty) await TraktService.addHistory(token, watched);
-      if (wl.isNotEmpty) await TraktService.addWatchlist(token, wl);
-      if (ratings.isNotEmpty) await TraktService.addRatings(token, ratings);
+      if (watched.isNotEmpty) {
+        await step(() => TraktService.addHistory(token, watched));
+      }
+      if (wl.isNotEmpty) await step(() => TraktService.addWatchlist(token, wl));
+      if (ratings.isNotEmpty) {
+        await step(() => TraktService.addRatings(token, ratings));
+      }
     } on TraktException catch (e) {
       await _fail(e);
       return;
@@ -269,7 +286,7 @@ class TraktController extends ChangeNotifier {
 
     lastPushed = watched.length + wl.length;
     state = TraktState.connected;
-    statusKey = 'trakt_done';
+    statusKey = limited ? 'trakt_limit' : 'trakt_done';
     notifyListeners();
   }
 

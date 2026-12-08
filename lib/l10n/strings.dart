@@ -189,6 +189,10 @@ const Map<String, Map<String, String>> _strings = {
     'ru': 'Trakt пока не пускает Kadr. Мы уже чиним, попробуй позже.',
     'en': 'Trakt isn\'t letting Kadr in yet. We\'re fixing it, try again later.',
   },
+  'trakt_limit': {
+    'ru': 'Часть не поместилась: у бесплатного Trakt есть лимит. Остальное отправлено.',
+    'en': 'Some items didn\'t fit: free Trakt accounts have a limit. Everything else was sent.',
+  },
   'trakt_reconnect': {
     'ru': 'Связь с Trakt прервалась. Подключи аккаунт заново.',
     'en': 'The Trakt connection was lost. Please connect your account again.',

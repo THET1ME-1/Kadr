@@ -81,6 +81,9 @@ enum TraktFailure {
   /// Trakt не принял ключ самого Kadr (регистрация удалена или не одобрена).
   appRejected,
 
+  /// 420: исчерпан лимит бесплатного аккаунта (например, 250 в «буду смотреть»).
+  accountLimit,
+
   /// Остальное: 5xx, лимиты, неожиданный ответ.
   server,
 }
@@ -165,6 +168,9 @@ class TraktService {
     }
     if (r.statusCode == 403) {
       return const TraktException(TraktFailure.appRejected, 403);
+    }
+    if (r.statusCode == 420) {
+      return const TraktException(TraktFailure.accountLimit, 420);
     }
     return TraktException(TraktFailure.server, r.statusCode);
   }
@@ -264,7 +270,9 @@ class TraktService {
   }
 
   /// Обновление токена. Refresh-токен одноразовый: новый надо сохранить
-  /// сразу. 400 (invalid_grant) значит, что сессии больше нет.
+  /// сразу. Только invalid_grant значит, что сессии больше нет; прочий 400
+  /// (например, разошёлся redirect_uri) — наша ошибка, и человека из Trakt
+  /// из-за неё не выкидываем.
   static Future<TraktToken> refresh(String refreshToken) async {
     final r = await _send(
         () => http.post(Uri.parse('${ApiConfig.traktAuthBase}/oauth/token'),
@@ -284,7 +292,11 @@ class TraktService {
       throw TraktException(TraktFailure.server, r.statusCode);
     }
     if (r.statusCode == 400) {
-      throw const TraktException(TraktFailure.unauthorized, 400);
+      throw TraktException(
+          r.body.contains('invalid_grant')
+              ? TraktFailure.unauthorized
+              : TraktFailure.server,
+          400);
     }
     throw failureOf(r);
   }

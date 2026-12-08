@@ -914,6 +914,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_error_server': 'Trakt antwortet gerade nicht. Versuche es etwas später.',
     'trakt_error_app':
         'Trakt lässt Kadr gerade nicht herein. Wir beheben das, versuche es später.',
+    'trakt_limit':
+        'Ein Teil passte nicht: kostenlose Trakt-Konten haben ein Limit. Der Rest wurde gesendet.',
     'trakt_reconnect':
         'Die Verbindung zu Trakt wurde getrennt. Verbinde dein Konto erneut.',
     'trakt_powered':
@@ -2353,6 +2355,8 @@ const Map<String, Map<String, String>> kTranslations = {
         'Trakt ne répond pas pour le moment. Réessaie un peu plus tard.',
     'trakt_error_app':
         'Trakt ne laisse pas encore entrer Kadr. Nous réparons, réessaie plus tard.',
+    'trakt_limit':
+        'Une partie n\'a pas pu être ajoutée : les comptes Trakt gratuits ont une limite. Le reste a été envoyé.',
     'trakt_reconnect': 'La connexion à Trakt a été perdue. Reconnecte ton compte.',
     'trakt_powered':
         'Kadr utilise Trakt mais n\'est ni approuvé ni certifié par Trakt.',
@@ -3781,6 +3785,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_error_server': 'Trakt no responde ahora mismo. Inténtalo un poco más tarde.',
     'trakt_error_app':
         'Trakt todavía no deja entrar a Kadr. Lo estamos arreglando, inténtalo más tarde.',
+    'trakt_limit':
+        'Una parte no cupo: las cuentas gratuitas de Trakt tienen un límite. El resto se envió.',
     'trakt_reconnect':
         'Se perdió la conexión con Trakt. Vuelve a conectar tu cuenta.',
     'trakt_powered': 'Kadr usa Trakt, pero Trakt no lo respalda ni lo certifica.',
@@ -5208,6 +5214,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_error_server': 'Trakt non risponde in questo momento. Riprova tra poco.',
     'trakt_error_app':
         'Trakt non fa ancora entrare Kadr. Lo stiamo sistemando, riprova più tardi.',
+    'trakt_limit':
+        'Una parte non è entrata: gli account Trakt gratuiti hanno un limite. Il resto è stato inviato.',
     'trakt_reconnect':
         'La connessione a Trakt si è interrotta. Ricollega il tuo account.',
     'trakt_powered': 'Kadr usa Trakt ma non è approvato né certificato da Trakt.',
@@ -6623,6 +6631,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_error_server': 'O Trakt não está respondendo agora. Tente um pouco mais tarde.',
     'trakt_error_app':
         'O Trakt ainda não deixa o Kadr entrar. Estamos corrigindo, tente mais tarde.',
+    'trakt_limit':
+        'Uma parte não coube: contas gratuitas do Trakt têm um limite. O resto foi enviado.',
     'trakt_reconnect': 'A conexão com o Trakt caiu. Conecte sua conta novamente.',
     'trakt_powered':
         'O Kadr usa o Trakt, mas não é endossado nem certificado pelo Trakt.',

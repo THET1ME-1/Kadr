@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kadr/config/api_config.dart';
+import 'package:kadr/models/library_entry.dart';
+import 'package:kadr/services/movie_repository.dart';
 import 'package:kadr/services/store.dart';
 import 'package:kadr/services/trakt/trakt_controller.dart';
 import 'package:kadr/services/trakt/trakt_service.dart';
@@ -18,7 +21,15 @@ void main() {
   const newId = 'new-client-id';
   final t = TraktController.instance;
 
-  setUpAll(() => SharedPreferences.setMockInitialValues({}));
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
+    // Библиотека пишет файл через path_provider: в тестах каталога нет.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (_) async => throw PlatformException(code: 'no-dir'));
+  });
 
   setUp(() async {
     t.debugReset();
@@ -218,6 +229,48 @@ void main() {
       expect(t.statusKey, 'trakt_done');
       final saved = jsonDecode((await Store.instance.getString('trakt.token'))!);
       expect(saved['r'], 'rt2');
+    });
+
+    test('лимит «буду смотреть» не мешает истории и оценкам', () async {
+      final repo = MovieRepository.instance;
+      await repo.restoreFromSnapshot([
+        LibraryMovie(
+          uuid: 'seen',
+          title: 'Seen',
+          tmdbId: 11,
+          status: LibraryStatus.watched,
+          viewings: [Viewing(id: 'v', date: DateTime(2026, 12, 1), score: 8)],
+        ).toJson(),
+        LibraryMovie(
+                uuid: 'later',
+                title: 'Later',
+                tmdbId: 22,
+                status: LibraryStatus.watchlist)
+            .toJson(),
+      ], const []);
+      await connectWith(fresh());
+      final sent = <String>[];
+      await http.runWithClient(() => t.pushToTrakt(),
+          () => MockClient((r) async {
+                sent.add(r.url.path);
+                if (r.url.path == '/sync/watchlist') {
+                  return http.Response('', 420);
+                }
+                return jsonRes({}, 201);
+              }));
+      expect(sent, ['/sync/history', '/sync/watchlist', '/sync/ratings']);
+      expect(t.statusKey, 'trakt_limit');
+      expect(t.connected, isTrue);
+      expect(t.busy, isFalse);
+    });
+
+    test('400 при обновлении не по сессии — человека не выкидываем', () async {
+      await connectWith({...fresh(), 'c': 1700000000});
+      await http.runWithClient(() => t.pullFromTrakt(),
+          () => MockClient((r) async =>
+              jsonRes({'error': 'invalid_request'}, 400)));
+      expect(t.statusKey, 'trakt_error_server');
+      expect(t.connected, isTrue);
     });
 
     test('сессия старого входа (invalid_grant) — повторный вход', () async {
