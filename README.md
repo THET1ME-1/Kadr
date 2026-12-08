@@ -90,6 +90,7 @@ must stay open under the same license.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 Metadata may also be provided by [TheTVDB](https://www.thetvdb.com/).
+Kadr uses Trakt but is not endorsed or certified by Trakt.
 
 Roadmap & status — see [PLAN.md](PLAN.md).
 
@@ -169,6 +170,6 @@ Kadr is built by **S&amp;T Company**
 | [**THET1ME-1**](https://github.com/THET1ME-1) | founder · lead dev |
 | [**JbSharan2**](https://github.com/JbSharan2) | co-founder |
 
-<sub>App signing identity: <code>CN=Kadr, O=STGroup</code> · This product uses the TMDB API but is not endorsed or certified by TMDB.</sub>
+<sub>App signing identity: <code>CN=Kadr, O=STGroup</code> · This product uses the TMDB API but is not endorsed or certified by TMDB. · Kadr uses Trakt but is not endorsed or certified by Trakt.</sub>
 
 </div>

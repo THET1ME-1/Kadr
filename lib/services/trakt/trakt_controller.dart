@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -31,7 +32,28 @@ class TraktController extends ChangeNotifier {
   bool get connected => _token != null;
   bool get busy => state == TraktState.syncing;
 
+  /// Сброс синглтона между тестами.
+  @visibleForTesting
+  void debugReset() {
+    _token = null;
+    _refreshing = null;
+    _configLoading = null;
+    deviceCode = null;
+    state = TraktState.idle;
+    statusKey = null;
+    lastPushed = 0;
+    lastPulled = 0;
+  }
+
   Future<void> load() async {
+    final cachedId = await Store.instance.getString('trakt.clientId');
+    if (cachedId != null && cachedId.isNotEmpty) {
+      TraktService.clientId = cachedId;
+    }
+    final cachedUri = await Store.instance.getString('trakt.redirectUri');
+    if (cachedUri != null && cachedUri.isNotEmpty) {
+      TraktService.redirectUri = cachedUri;
+    }
     final raw = await Store.instance.getString('trakt.token');
     if (raw != null && raw.isNotEmpty) {
       try {
@@ -39,7 +61,40 @@ class TraktController extends ChangeNotifier {
         state = TraktState.connected;
       } catch (_) {}
     }
+    await _dropForeignToken();
     syncRatings = await Store.instance.getBool('trakt.syncRatings', def: true);
+    // Свежий ключ с сервера — без ожидания, запуск приложения не держит.
+    unawaited(refreshConfig());
+  }
+
+  /// Токен, выданный другим ключом, Trakt не примет: просим войти заново.
+  /// Сюда попадают и все токены версий до 0.33 (их регистрацию Trakt удалил).
+  Future<void> _dropForeignToken() async {
+    final t = _token;
+    if (t == null || t.clientId == TraktService.clientId) return;
+    await _saveToken(null);
+    state = TraktState.idle;
+    statusKey = 'trakt_reconnect';
+  }
+
+  /// Запрос ключа в полёте: запуск и «Подключить» не тянут его дважды.
+  Future<void>? _configLoading;
+
+  /// Берёт действующий client_id с воркера и кэширует его.
+  Future<void> refreshConfig() =>
+      _configLoading ??= _loadConfig().whenComplete(() => _configLoading = null);
+
+  Future<void> _loadConfig() async {
+    final cfg = await TraktService.fetchConfig();
+    if (cfg == null) return;
+    TraktService.clientId = cfg.clientId;
+    TraktService.redirectUri = cfg.redirectUri;
+    await Store.instance.setString('trakt.clientId', cfg.clientId);
+    await Store.instance.setString('trakt.redirectUri', cfg.redirectUri);
+    if (state == TraktState.syncing) return; // токен уйдёт на первом же отказе
+    final had = connected;
+    await _dropForeignToken();
+    if (had != connected) notifyListeners();
   }
 
   Future<void> _saveToken(TraktToken? t) async {
@@ -48,18 +103,44 @@ class TraktController extends ChangeNotifier {
         .setString('trakt.token', t == null ? '' : jsonEncode(t.toJson()));
   }
 
-  /// Валидный access-токен (обновляет через воркер при необходимости).
-  Future<String?> _access() async {
+  /// Обновление в полёте. Refresh-токен одноразовый: два обновления разом
+  /// погубили бы сессию, поэтому второй вызов ждёт первого.
+  Future<TraktToken>? _refreshing;
+
+  /// Валидный access-токен (обновляет при необходимости).
+  Future<String> _access() async {
     var t = _token;
-    if (t == null) return null;
+    if (t == null) throw const TraktException(TraktFailure.unauthorized);
     if (t.needsRefresh) {
-      final nt = await TraktService.refresh(t.refreshToken);
-      if (nt != null) {
-        await _saveToken(nt);
-        t = nt;
+      final pending = _refreshing ??= TraktService.refresh(t.refreshToken);
+      try {
+        t = await pending;
+        if (!identical(_token, t)) await _saveToken(t);
+      } finally {
+        _refreshing = null;
       }
     }
     return t.accessToken;
+  }
+
+  /// Ключ строки для человека по причине сбоя.
+  static String failureKey(TraktFailure f) => switch (f) {
+        TraktFailure.network => 'trakt_error_network',
+        TraktFailure.unauthorized => 'trakt_reconnect',
+        TraktFailure.appRejected => 'trakt_error_app',
+        TraktFailure.server => 'trakt_error_server',
+      };
+
+  /// Сбой синка: умерший токен снимается, остальное просто называется.
+  Future<void> _fail(TraktException e) async {
+    if (e.failure == TraktFailure.unauthorized) {
+      await _saveToken(null);
+      state = TraktState.idle;
+    } else {
+      state = connected ? TraktState.connected : TraktState.idle;
+    }
+    statusKey = failureKey(e.failure);
+    notifyListeners();
   }
 
   // -------------------------------- вход --------------------------------
@@ -70,12 +151,17 @@ class TraktController extends ChangeNotifier {
   Future<void> connect() async {
     _cancelLogin = false;
     statusKey = null;
-    final code = await TraktService.deviceCode();
-    if (code == null) {
-      statusKey = 'trakt_error';
+    notifyListeners();
+    await refreshConfig();
+    final TraktDeviceCode code;
+    try {
+      code = await TraktService.deviceCode();
+    } on TraktException catch (e) {
+      statusKey = failureKey(e.failure);
       notifyListeners();
       return;
     }
+    if (_cancelLogin) return;
     deviceCode = code;
     state = TraktState.waitingForUser;
     notifyListeners();
@@ -95,10 +181,17 @@ class TraktController extends ChangeNotifier {
           notifyListeners();
           return;
         case TraktPollStatus.pending:
+        case TraktPollStatus.offline:
           break;
         case TraktPollStatus.slowDown:
           interval += 1;
           break;
+        case TraktPollStatus.rejected:
+          deviceCode = null;
+          state = TraktState.idle;
+          statusKey = 'trakt_error_app';
+          notifyListeners();
+          return;
         case TraktPollStatus.expired:
         case TraktPollStatus.denied:
         case TraktPollStatus.error:
@@ -109,6 +202,8 @@ class TraktController extends ChangeNotifier {
           return;
       }
     }
+    // Срок кода вышел, а человек так и не подтвердил вход.
+    if (!_cancelLogin) statusKey = 'trakt_login_failed';
     deviceCode = null;
     state = connected ? TraktState.connected : TraktState.idle;
     notifyListeners();
@@ -122,7 +217,10 @@ class TraktController extends ChangeNotifier {
   }
 
   Future<void> disconnect() async {
+    final t = _token;
     await _saveToken(null);
+    // Trakt просит отзывать токен, когда человек отключает приложение.
+    if (t != null) unawaited(TraktService.revoke(t.accessToken));
     state = TraktState.idle;
     statusKey = null;
     notifyListeners();
@@ -137,8 +235,7 @@ class TraktController extends ChangeNotifier {
   // ------------------------- отправка (Kadr → Trakt) -------------------------
 
   Future<void> pushToTrakt() async {
-    final token = await _access();
-    if (token == null) return;
+    if (_token == null || busy) return;
     state = TraktState.syncing;
     statusKey = 'trakt_pushing';
     notifyListeners();
@@ -149,21 +246,25 @@ class TraktController extends ChangeNotifier {
         // Начатый пересмотр и брошенная попытка в историю Trakt не идут.
         if (m.tmdbId != null) (tmdb: m.tmdbId!, at: m.lastFullViewing)
     ];
-    if (watched.isNotEmpty) await TraktService.addHistory(token, watched);
-
     final wl = [
       for (final m in repo.watchlist)
         if (m.tmdbId != null) m.tmdbId!
     ];
-    if (wl.isNotEmpty) await TraktService.addWatchlist(token, wl);
-
-    if (syncRatings) {
-      final ratings = [
+    final ratings = [
+      if (syncRatings)
         for (final m in repo.watched)
           if (m.tmdbId != null && m.currentScore != null)
             (tmdb: m.tmdbId!, rating: m.currentScore!.round().clamp(1, 10))
-      ];
+    ];
+
+    try {
+      final token = await _access();
+      if (watched.isNotEmpty) await TraktService.addHistory(token, watched);
+      if (wl.isNotEmpty) await TraktService.addWatchlist(token, wl);
       if (ratings.isNotEmpty) await TraktService.addRatings(token, ratings);
+    } on TraktException catch (e) {
+      await _fail(e);
+      return;
     }
 
     lastPushed = watched.length + wl.length;
@@ -175,16 +276,31 @@ class TraktController extends ChangeNotifier {
   // ------------------------- загрузка (Trakt → Kadr) -------------------------
 
   Future<void> pullFromTrakt() async {
-    final token = await _access();
-    if (token == null) return;
+    if (_token == null || busy) return;
     state = TraktState.syncing;
     statusKey = 'trakt_pulling';
     notifyListeners();
+
+    // Сначала всё скачать, потом применять: обрыв посреди загрузки не
+    // оставит библиотеку наполовину заполненной.
+    final List<TraktMovie> watched;
+    final List<TraktMovie> watchlist;
+    final Map<int, int> rated;
+    try {
+      final token = await _access();
+      watched = await TraktService.watchedMovies(token);
+      watchlist = await TraktService.watchlistMovies(token);
+      rated = syncRatings ? await TraktService.ratedMovies(token) : const {};
+    } on TraktException catch (e) {
+      await _fail(e);
+      return;
+    }
+
     final repo = MovieRepository.instance;
     var added = 0;
 
     // Просмотренные: добавляем те, что в Kadr ещё не помечены просмотренными.
-    for (final tm in await TraktService.watchedMovies(token)) {
+    for (final tm in watched) {
       final existing = repo.movieByTmdb(tm.tmdb);
       // Брошенный в Kadr, но досмотренный по Trakt получает полный просмотр.
       if (existing != null && existing.isWatched) continue;
@@ -195,7 +311,7 @@ class TraktController extends ChangeNotifier {
     }
 
     // «Буду смотреть»: только для фильмов, которых в библиотеке ещё нет.
-    for (final tm in await TraktService.watchlistMovies(token)) {
+    for (final tm in watchlist) {
       if (repo.movieByTmdb(tm.tmdb) != null) continue;
       final m = repo.ensureFromTmdb(
           TmdbMovie(id: tm.tmdb, title: tm.title, year: tm.year));
@@ -204,14 +320,11 @@ class TraktController extends ChangeNotifier {
     }
 
     // Оценки: только ЗАПОЛНЯЕМ пустые, никогда не перезаписываем твою.
-    if (syncRatings) {
-      final rated = await TraktService.ratedMovies(token);
-      for (final e in rated.entries) {
-        final m = repo.movieByTmdb(e.key);
-        // Оценка фильма живёт в его последнем просмотре: туда и пишем.
-        if (m != null && m.currentScore == null) {
-          await repo.setCurrentScore(m.uuid, e.value.toDouble());
-        }
+    for (final e in rated.entries) {
+      final m = repo.movieByTmdb(e.key);
+      // Оценка фильма живёт в его последнем просмотре: туда и пишем.
+      if (m != null && m.currentScore == null) {
+        await repo.setCurrentScore(m.uuid, e.value.toDouble());
       }
     }
 
@@ -219,6 +332,6 @@ class TraktController extends ChangeNotifier {
     state = TraktState.connected;
     statusKey = 'trakt_done';
     notifyListeners();
-    repo.startEnrichSweep(); // подтянуть постеры/детали новым фильмам
+    if (added > 0) repo.startEnrichSweep(); // постеры и детали новым фильмам
   }
 }

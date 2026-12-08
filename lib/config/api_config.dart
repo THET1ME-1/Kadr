@@ -36,9 +36,18 @@ class ApiConfig {
   // -------------------------------- Trakt --------------------------------
   static const String traktBase = 'https://api.trakt.tv';
 
-  /// Trakt client_id — НЕ секретный (виден в каждом запросе). client_secret
-  /// живёт только в воркере: обмен device-кода на токен и refresh идут через
-  /// `$socialBase/trakt/token` и `/trakt/refresh`.
-  static const String traktClientId =
-      '1fffef4018ee6291d28d2da754e83e832d662f4f98a7e583881544478334fafb';
+  /// С ноября 2026 весь вход Trakt (код устройства, токен, обновление,
+  /// отзыв) живёт на отдельном адресе, остальное API осталось на api.
+  static const String traktAuthBase = 'https://auth.trakt.tv';
+
+  /// Trakt client_id — НЕ секретный (виден в каждом запросе). Действующий
+  /// приходит с воркера (`$socialBase/trakt/config`) и кэшируется: Trakt
+  /// удаляет регистрации после 30 дней тишины и выдаёт боевой ключ отдельно
+  /// от тестового, поэтому смена ключа не должна требовать нового APK.
+  /// Здесь только запас на первый запуск без сети.
+  static const String traktClientId = String.fromEnvironment(
+    'TRAKT_CLIENT_ID',
+    defaultValue:
+        '1fffef4018ee6291d28d2da754e83e832d662f4f98a7e583881544478334fafb',
+  );
 }

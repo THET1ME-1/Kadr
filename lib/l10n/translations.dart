@@ -898,8 +898,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_disconnect': 'Trakt trennen',
     'trakt_connected': 'Trakt verbunden',
     'trakt_activate':
-        'Öffne trakt.tv/activate und gib diesen Code ein (zum Kopieren tippen):',
-    'trakt_open_activate': 'trakt.tv/activate öffnen',
+        'Öffne die Trakt-Seite und gib diesen Code ein (zum Kopieren tippen):',
+    'trakt_open_activate': 'Trakt-Seite öffnen',
     'trakt_push': 'Zu Trakt senden',
     'trakt_pull': 'Von Trakt laden',
     'trakt_pushing': 'Sende zu Trakt…',
@@ -909,8 +909,15 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_ratings_note':
         'Kadr gewinnt: deine Bewertungen werden nie von Trakt überschrieben',
     'trakt_login_failed': 'Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
-    'trakt_error': 'Trakt-Fehler. Prüfe deine Verbindung.',
-    'trakt_powered': 'Powered by Trakt',
+    'trakt_error_network':
+        'Trakt ist nicht erreichbar. Prüfe dein Internet und versuche es erneut.',
+    'trakt_error_server': 'Trakt antwortet gerade nicht. Versuche es etwas später.',
+    'trakt_error_app':
+        'Trakt lässt Kadr gerade nicht herein. Wir beheben das, versuche es später.',
+    'trakt_reconnect':
+        'Die Verbindung zu Trakt wurde getrennt. Verbinde dein Konto erneut.',
+    'trakt_powered':
+        'Kadr nutzt Trakt, wird aber von Trakt weder unterstützt noch zertifiziert.',
     'poster_change': 'Poster ändern',
     'poster_reset': 'Original wiederherstellen',
     'mark_finished': 'Serie beendet',
@@ -2329,8 +2336,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_disconnect': 'Déconnecter Trakt',
     'trakt_connected': 'Trakt connecté',
     'trakt_activate':
-        'Ouvre trakt.tv/activate et saisis ce code (appuie pour copier) :',
-    'trakt_open_activate': 'Ouvrir trakt.tv/activate',
+        'Ouvre la page Trakt et saisis ce code (appuie pour copier) :',
+    'trakt_open_activate': 'Ouvrir la page Trakt',
     'trakt_push': 'Envoyer vers Trakt',
     'trakt_pull': 'Charger depuis Trakt',
     'trakt_pushing': 'Envoi vers Trakt…',
@@ -2340,8 +2347,15 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_ratings_note':
         'Kadr prime : tes notes ne sont jamais écrasées par Trakt',
     'trakt_login_failed': 'Échec de la connexion. Réessaie.',
-    'trakt_error': 'Erreur Trakt. Vérifie ta connexion.',
-    'trakt_powered': 'Powered by Trakt',
+    'trakt_error_network':
+        'Impossible de joindre Trakt. Vérifie ta connexion internet et réessaie.',
+    'trakt_error_server':
+        'Trakt ne répond pas pour le moment. Réessaie un peu plus tard.',
+    'trakt_error_app':
+        'Trakt ne laisse pas encore entrer Kadr. Nous réparons, réessaie plus tard.',
+    'trakt_reconnect': 'La connexion à Trakt a été perdue. Reconnecte ton compte.',
+    'trakt_powered':
+        'Kadr utilise Trakt mais n\'est ni approuvé ni certifié par Trakt.',
     'poster_change': 'Changer l\'affiche',
     'poster_reset': 'Rétablir l\'original',
     'mark_finished': 'Série terminée',
@@ -3751,8 +3765,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_disconnect': 'Desconectar Trakt',
     'trakt_connected': 'Trakt conectado',
     'trakt_activate':
-        'Abre trakt.tv/activate e introduce este código (toca para copiar):',
-    'trakt_open_activate': 'Abrir trakt.tv/activate',
+        'Abre la página de Trakt e introduce este código (toca para copiar):',
+    'trakt_open_activate': 'Abrir la página de Trakt',
     'trakt_push': 'Enviar a Trakt',
     'trakt_pull': 'Cargar desde Trakt',
     'trakt_pushing': 'Enviando a Trakt…',
@@ -3762,8 +3776,14 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_ratings_note':
         'Manda Kadr: tus valoraciones nunca se sobrescriben desde Trakt',
     'trakt_login_failed': 'Error al iniciar sesión. Inténtalo de nuevo.',
-    'trakt_error': 'Error de Trakt. Revisa tu conexión.',
-    'trakt_powered': 'Powered by Trakt',
+    'trakt_error_network':
+        'No se puede conectar con Trakt. Revisa tu internet e inténtalo de nuevo.',
+    'trakt_error_server': 'Trakt no responde ahora mismo. Inténtalo un poco más tarde.',
+    'trakt_error_app':
+        'Trakt todavía no deja entrar a Kadr. Lo estamos arreglando, inténtalo más tarde.',
+    'trakt_reconnect':
+        'Se perdió la conexión con Trakt. Vuelve a conectar tu cuenta.',
+    'trakt_powered': 'Kadr usa Trakt, pero Trakt no lo respalda ni lo certifica.',
     'poster_change': 'Cambiar póster',
     'poster_reset': 'Restaurar original',
     'mark_finished': 'Serie terminada',
@@ -5173,8 +5193,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_disconnect': 'Scollega Trakt',
     'trakt_connected': 'Trakt collegato',
     'trakt_activate':
-        'Apri trakt.tv/activate e inserisci questo codice (tocca per copiare):',
-    'trakt_open_activate': 'Apri trakt.tv/activate',
+        'Apri la pagina di Trakt e inserisci questo codice (tocca per copiare):',
+    'trakt_open_activate': 'Apri la pagina di Trakt',
     'trakt_push': 'Invia a Trakt',
     'trakt_pull': 'Carica da Trakt',
     'trakt_pushing': 'Invio a Trakt…',
@@ -5184,8 +5204,13 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_ratings_note':
         'Comanda Kadr: i tuoi voti non vengono mai sovrascritti da Trakt',
     'trakt_login_failed': 'Accesso non riuscito. Riprova.',
-    'trakt_error': 'Errore Trakt. Controlla la connessione.',
-    'trakt_powered': 'Powered by Trakt',
+    'trakt_error_network': 'Impossibile raggiungere Trakt. Controlla internet e riprova.',
+    'trakt_error_server': 'Trakt non risponde in questo momento. Riprova tra poco.',
+    'trakt_error_app':
+        'Trakt non fa ancora entrare Kadr. Lo stiamo sistemando, riprova più tardi.',
+    'trakt_reconnect':
+        'La connessione a Trakt si è interrotta. Ricollega il tuo account.',
+    'trakt_powered': 'Kadr usa Trakt ma non è approvato né certificato da Trakt.',
     'poster_change': 'Cambia poster',
     'poster_reset': 'Ripristina originale',
     'mark_finished': 'Serie terminata',
@@ -6582,8 +6607,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_disconnect': 'Desconectar Trakt',
     'trakt_connected': 'Trakt conectado',
     'trakt_activate':
-        'Abra trakt.tv/activate e digite este código (toque para copiar):',
-    'trakt_open_activate': 'Abrir trakt.tv/activate',
+        'Abra a página do Trakt e digite este código (toque para copiar):',
+    'trakt_open_activate': 'Abrir a página do Trakt',
     'trakt_push': 'Enviar para o Trakt',
     'trakt_pull': 'Carregar do Trakt',
     'trakt_pushing': 'Enviando para o Trakt…',
@@ -6593,8 +6618,14 @@ const Map<String, Map<String, String>> kTranslations = {
     'trakt_ratings_note':
         'O Kadr manda: suas avaliações nunca são sobrescritas pelo Trakt',
     'trakt_login_failed': 'Falha ao entrar. Tente novamente.',
-    'trakt_error': 'Erro do Trakt. Verifique sua conexão.',
-    'trakt_powered': 'Powered by Trakt',
+    'trakt_error_network':
+        'Não foi possível acessar o Trakt. Verifique sua internet e tente novamente.',
+    'trakt_error_server': 'O Trakt não está respondendo agora. Tente um pouco mais tarde.',
+    'trakt_error_app':
+        'O Trakt ainda não deixa o Kadr entrar. Estamos corrigindo, tente mais tarde.',
+    'trakt_reconnect': 'A conexão com o Trakt caiu. Conecte sua conta novamente.',
+    'trakt_powered':
+        'O Kadr usa o Trakt, mas não é endossado nem certificado pelo Trakt.',
     'poster_change': 'Alterar pôster',
     'poster_reset': 'Restaurar original',
     'mark_finished': 'Terminei a série',

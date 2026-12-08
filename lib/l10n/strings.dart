@@ -156,13 +156,12 @@ const Map<String, Map<String, String>> _strings = {
   'trakt_disconnect': {'ru': 'Отключить Trakt', 'en': 'Disconnect Trakt'},
   'trakt_connected': {'ru': 'Trakt подключён', 'en': 'Trakt connected'},
   'trakt_activate': {
-    'ru':
-        'Открой trakt.tv/activate и введи этот код (нажми, чтобы скопировать):',
-    'en': 'Open trakt.tv/activate and enter this code (tap to copy):',
+    'ru': 'Открой страницу Trakt и введи этот код (нажми, чтобы скопировать):',
+    'en': 'Open the Trakt page and enter this code (tap to copy):',
   },
   'trakt_open_activate': {
-    'ru': 'Открыть trakt.tv/activate',
-    'en': 'Open trakt.tv/activate',
+    'ru': 'Открыть страницу Trakt',
+    'en': 'Open Trakt page',
   },
   'trakt_push': {'ru': 'Отправить в Trakt', 'en': 'Push to Trakt'},
   'trakt_pull': {'ru': 'Загрузить из Trakt', 'en': 'Pull from Trakt'},
@@ -178,11 +177,27 @@ const Map<String, Map<String, String>> _strings = {
     'ru': 'Не удалось войти. Попробуй ещё раз.',
     'en': 'Login failed. Please try again.',
   },
-  'trakt_error': {
-    'ru': 'Ошибка Trakt. Проверь соединение.',
-    'en': 'Trakt error. Check your connection.',
+  'trakt_error_network': {
+    'ru': 'Нет связи с Trakt. Проверь интернет и попробуй ещё раз.',
+    'en': 'Can\'t reach Trakt. Check your internet and try again.',
   },
-  'trakt_powered': {'ru': 'Работает на Trakt', 'en': 'Powered by Trakt'},
+  'trakt_error_server': {
+    'ru': 'Trakt сейчас не отвечает. Попробуй чуть позже.',
+    'en': 'Trakt isn\'t responding right now. Try again a bit later.',
+  },
+  'trakt_error_app': {
+    'ru': 'Trakt пока не пускает Kadr. Мы уже чиним, попробуй позже.',
+    'en': 'Trakt isn\'t letting Kadr in yet. We\'re fixing it, try again later.',
+  },
+  'trakt_reconnect': {
+    'ru': 'Связь с Trakt прервалась. Подключи аккаунт заново.',
+    'en': 'The Trakt connection was lost. Please connect your account again.',
+  },
+  // Формулировку требует API Use Policy Trakt (раздел о брендинге).
+  'trakt_powered': {
+    'ru': 'Kadr использует Trakt, но не одобрен и не сертифицирован Trakt.',
+    'en': 'Kadr uses Trakt but is not endorsed or certified by Trakt.',
+  },
   'about_tvdb': {
     'ru': 'Данные о фильмах и сериалах — также TheTVDB (thetvdb.com)',
     'en': 'Movie & TV data also by TheTVDB (thetvdb.com)',

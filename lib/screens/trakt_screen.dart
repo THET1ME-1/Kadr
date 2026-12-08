@@ -64,6 +64,7 @@ class _TraktScreenState extends State<TraktScreen> {
             const SizedBox(height: 28),
             Center(
               child: Text(tr('trakt_powered'),
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                       fontFamily: AppTheme.bodyFont,
                       fontSize: 12,
