@@ -16,7 +16,6 @@ import '../restore_dialog.dart';
 import '../scrobble_screen.dart';
 import '../sync_screen.dart';
 import '../tmdb_key_screen.dart';
-import '../trakt_screen.dart';
 import '../tvtime_import_screen.dart';
 import 'settings_sheets.dart';
 
@@ -160,7 +159,7 @@ class _TrackingPageState extends State<TrackingPage> {
   }
 }
 
-/// Раздел «Бэкап и синхронизация»: автобэкап, WebDAV, Trakt и копия в файл.
+/// Раздел «Бэкап и синхронизация»: автобэкап, WebDAV и копия в файл.
 class SyncPage extends StatelessWidget {
   const SyncPage({super.key});
 
@@ -184,13 +183,6 @@ class SyncPage extends StatelessWidget {
             subtitle: tr('sync_webdav_sub'),
             trailing: const SettingsChevron(),
             onTap: () => _push(context, const SyncScreen()),
-          ),
-          SettingsRow(
-            icon: Icons.sync_rounded,
-            title: 'Trakt',
-            subtitle: tr('trakt_sub'),
-            trailing: const SettingsChevron(),
-            onTap: () => _push(context, const TraktScreen()),
           ),
         ]),
         SettingsSection(tr('set_backup_file'), icon: Icons.backup_rounded),

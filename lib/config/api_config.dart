@@ -32,21 +32,4 @@ class ApiConfig {
     'SOCIAL_BASE',
     defaultValue: 'https://kadr-social.badzoff.workers.dev',
   );
-
-  // -------------------------------- Trakt --------------------------------
-  static const String traktBase = 'https://api.trakt.tv';
-
-  /// С ноября 2026 весь вход Trakt (код устройства, токен, обновление,
-  /// отзыв) живёт на отдельном адресе, остальное API осталось на api.
-  static const String traktAuthBase = 'https://auth.trakt.tv';
-
-  /// Trakt client_id — НЕ секретный (виден в каждом запросе). Действующий
-  /// приходит с воркера (`$socialBase/trakt/config`) и кэшируется: Trakt
-  /// удаляет регистрации после 30 дней тишины и выдаёт боевой ключ отдельно
-  /// от тестового, поэтому смена ключа не должна требовать нового APK.
-  /// Здесь только запас на первый запуск без сети.
-  static const String traktClientId = String.fromEnvironment(
-    'TRAKT_CLIENT_ID',
-    defaultValue: '24BbBVSg4LB6r2ENx0g65MtKbs_mGyy05LMw1OrBR6Q',
-  );
 }

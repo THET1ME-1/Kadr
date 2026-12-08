@@ -12,7 +12,6 @@ import 'services/movie_source.dart';
 import 'services/poster_store.dart';
 import 'services/scrobble_service.dart';
 import 'services/social/social_controller.dart';
-import 'services/trakt/trakt_controller.dart';
 import 'services/sync/webdav_service.dart';
 import 'services/store.dart';
 import 'theme/app_theme.dart';
@@ -36,7 +35,7 @@ Future<void> main() async {
   // Соц-слой: восстановить сессию и синхронизировать профиль/друзей в фоне
   // (не блокируем старт — экраны слушают контроллер и обновятся сами).
   SocialController.instance.load();
-  await TraktController.instance.load();
+  await _forgetTrakt();
   // Автобекап по расписанию — при запуске (и при возврате в приложение ниже).
   AutoBackupService.instance.maybePeriodic();
   // Сбрасываем отложенную запись библиотеки на диск при уходе в фон, чтобы не
@@ -44,6 +43,19 @@ Future<void> main() async {
   WidgetsBinding.instance.addObserver(_LifecycleFlusher());
   final onboarded = await Store.instance.getBool('onboardingDone');
   runApp(KadrApp(onboarded: onboarded));
+}
+
+/// Синхронизация с Trakt убрана в 0.33.0. Токен прежних версий больше не
+/// нужен, а хранить чужой ключ доступа без дела незачем: стираем его.
+Future<void> _forgetTrakt() async {
+  for (final key in const [
+    'trakt.token',
+    'trakt.syncRatings',
+    'trakt.clientId',
+    'trakt.redirectUri',
+  ]) {
+    await Store.instance.remove(key);
+  }
 }
 
 /// Наблюдатель жизненного цикла: при сворачивании приложения принудительно

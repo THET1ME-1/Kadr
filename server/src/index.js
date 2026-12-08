@@ -1049,19 +1049,6 @@ async function dismissCoWatch(env, me, id) {
 
 // ------------------------------- роутинг -------------------------------
 
-// ------------------------------ Trakt: ключ ------------------------------
-// С ноября 2026 Trakt пускает вход по коду без client_secret, а регистрации
-// приложений удаляет после 30 дней тишины и выдаёт боевой ключ отдельно от
-// тестового. Поэтому client_id живёт здесь: сменить его можно правкой
-// wrangler.jsonc, без нового APK. Вход и обновление токена приложение делает
-// само, напрямую на auth.trakt.tv.
-function traktConfig(env) {
-  return json({
-    client_id: env.TRAKT_CLIENT_ID,
-    redirect_uri: env.TRAKT_REDIRECT_URI || 'urn:ietf:wg:oauth:2.0:oob',
-  });
-}
-
 // Пробрасываем ответ стороннего сервиса как есть, вместе со статусом.
 function passJson(r, text) {
   return new Response(text, {
@@ -1241,9 +1228,6 @@ export default {
       if (path === '/auth/login' && method === 'POST') return login(request, env);
       if (path === '/auth/reset' && method === 'POST') return resetPassword(request, env);
 
-      // Trakt: действующий client_id. Вход и обновление токена приложение
-      // делает само на auth.trakt.tv, секрет Trakt для этого больше не нужен.
-      if (path === '/trakt/config' && method === 'GET') return traktConfig(env);
       if (path === '/tvdb/token' && method === 'POST') return tvdbToken(request, env);
 
       // Публичная отдача аватара (без токена — картинка не секрет).

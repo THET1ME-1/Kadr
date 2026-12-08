@@ -18,7 +18,7 @@
 ![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Material 3](https://img.shields.io/badge/Material_3-Expressive-00B5C7?style=for-the-badge)
 
-**A movie &amp; TV series tracker in Material 3 Expressive style** — bold design, rich statistics, deep customization, Trakt sync, Android TV. Local-first, open source.
+**A movie &amp; TV series tracker in Material 3 Expressive style** — bold design, rich statistics, deep customization, Android TV. Local-first, open source.
 
 🇬🇧 🇷🇺 🇩🇪 🇫🇷 🇪🇸 🇮🇹 🇵🇹 · 7 languages
 
@@ -49,7 +49,6 @@
 - Movies watched over several evenings: "Finish later" keeps the minute, the feed shows every sitting
 - YouTube series: paste a link to any issue and Kadr tracks the channel's playlist like a TV show, new issues arrive on their own; a single video lives as a movie
 - Social: friends, profiles with custom banners, "watched together", recommendations, shared lists
-- **Trakt sync** — two-way sync of watched, watchlist & ratings (Kadr stays the source of truth)
 - **Android TV** — installs on TV, remote (D-pad) navigation
 - Release schedule, movie news, favorite actors & characters, custom local posters
 - 7 languages: 🇬🇧 🇷🇺 🇩🇪 🇫🇷 🇪🇸 🇮🇹 🇵🇹 (auto-detected from the phone)
@@ -90,7 +89,6 @@ must stay open under the same license.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 Metadata may also be provided by [TheTVDB](https://www.thetvdb.com/).
-Kadr uses Trakt but is not endorsed or certified by Trakt.
 
 Roadmap & status — see [PLAN.md](PLAN.md).
 
@@ -116,7 +114,6 @@ Roadmap & status — see [PLAN.md](PLAN.md).
 - Фильм в несколько вечеров: «Досмотрю потом» запоминает минуту, в ленте видно каждый заход
 - Циклы с YouTube: ссылка на любой выпуск, и Kadr ведёт плейлист канала как сериал, новые выпуски приходят сами; одиночный ролик живёт фильмом
 - Соц: друзья, профили с баннерами, «посмотрел с другом», рекомендации, совместные списки
-- **Синхронизация с Trakt** — двусторонний синк просмотренного, вишлиста и оценок (Kadr — источник правды)
 - **Android TV** — ставится на ТВ, навигация пультом (D-pad)
 - Расписание выхода серий, кино-новости, любимые актёры и персонажи, свои постеры
 - 7 языков: 🇷🇺 🇬🇧 🇩🇪 🇫🇷 🇪🇸 🇮🇹 🇵🇹 (определяются по телефону)
@@ -170,6 +167,6 @@ Kadr is built by **S&amp;T Company**
 | [**THET1ME-1**](https://github.com/THET1ME-1) | founder · lead dev |
 | [**JbSharan2**](https://github.com/JbSharan2) | co-founder |
 
-<sub>App signing identity: <code>CN=Kadr, O=STGroup</code> · This product uses the TMDB API but is not endorsed or certified by TMDB. · Kadr uses Trakt but is not endorsed or certified by Trakt.</sub>
+<sub>App signing identity: <code>CN=Kadr, O=STGroup</code> · This product uses the TMDB API but is not endorsed or certified by TMDB.</sub>
 
 </div>

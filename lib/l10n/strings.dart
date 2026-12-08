@@ -128,80 +128,6 @@ const Map<String, Map<String, String>> _strings = {
     'ru': 'Управление с пульта. На Android TV включается сам',
     'en': 'Remote control layout. Turns on by itself on Android TV',
   },
-  'trakt_sub': {
-    'ru': 'Синхронизация просмотренного и списков',
-    'en': 'Sync watched and lists',
-  },
-  'trakt_intro': {
-    'ru':
-        'Синхронизируй просмотренное, «буду смотреть» и оценки с Trakt. Kadr '
-        'остаётся источником правды — синк только добавляет и заполняет, ничего '
-        'не удаляет и не перезаписывает.',
-    'en':
-        'Sync your watched, watchlist and ratings with Trakt. Kadr stays the '
-        'source of truth — sync only adds and fills gaps, never deletes or '
-        'overwrites.',
-  },
-  'trakt_limits_note': {
-    'ru':
-        'Бесплатный аккаунт Trakt: «буду смотреть» — до 250, история '
-        'просмотров — до 100 000, оценки — до 10 000. Нужно больше — Trakt VIP '
-        '(платно, оформляется на стороне Trakt).',
-    'en':
-        'Free Trakt account: watchlist up to 250, watched history up to '
-        '100,000, ratings up to 10,000. Need more — Trakt VIP (paid, on Trakt\'s '
-        'side).',
-  },
-  'trakt_connect': {'ru': 'Подключить Trakt', 'en': 'Connect Trakt'},
-  'trakt_disconnect': {'ru': 'Отключить Trakt', 'en': 'Disconnect Trakt'},
-  'trakt_connected': {'ru': 'Trakt подключён', 'en': 'Trakt connected'},
-  'trakt_activate': {
-    'ru': 'Открой страницу Trakt и введи этот код (нажми, чтобы скопировать):',
-    'en': 'Open the Trakt page and enter this code (tap to copy):',
-  },
-  'trakt_open_activate': {
-    'ru': 'Открыть страницу Trakt',
-    'en': 'Open Trakt page',
-  },
-  'trakt_push': {'ru': 'Отправить в Trakt', 'en': 'Push to Trakt'},
-  'trakt_pull': {'ru': 'Загрузить из Trakt', 'en': 'Pull from Trakt'},
-  'trakt_pushing': {'ru': 'Отправка в Trakt…', 'en': 'Pushing to Trakt…'},
-  'trakt_pulling': {'ru': 'Загрузка из Trakt…', 'en': 'Pulling from Trakt…'},
-  'trakt_done': {'ru': 'Готово', 'en': 'Done'},
-  'trakt_sync_ratings': {'ru': 'Синхронизировать оценки', 'en': 'Sync ratings'},
-  'trakt_ratings_note': {
-    'ru': 'Kadr главный: твои оценки из Trakt не перезаписываются',
-    'en': 'Kadr wins: your ratings are never overwritten from Trakt',
-  },
-  'trakt_login_failed': {
-    'ru': 'Не удалось войти. Попробуй ещё раз.',
-    'en': 'Login failed. Please try again.',
-  },
-  'trakt_error_network': {
-    'ru': 'Нет связи с Trakt. Проверь интернет и попробуй ещё раз.',
-    'en': 'Can\'t reach Trakt. Check your internet and try again.',
-  },
-  'trakt_error_server': {
-    'ru': 'Trakt сейчас не отвечает. Попробуй чуть позже.',
-    'en': 'Trakt isn\'t responding right now. Try again a bit later.',
-  },
-  'trakt_error_app': {
-    'ru': 'Trakt пока не пускает Kadr. Мы уже чиним, попробуй позже.',
-    'en': 'Trakt isn\'t letting Kadr in yet. We\'re fixing it, try again later.',
-  },
-  'trakt_limit': {
-    'ru': 'Часть не поместилась: у бесплатного Trakt есть лимит. Остальное отправлено.',
-    'en': 'Some items didn\'t fit: free Trakt accounts have a limit. Everything else was sent.',
-  },
-  'trakt_reconnect': {
-    'ru': 'Связь с Trakt прервалась. Подключи аккаунт заново.',
-    'en': 'The Trakt connection was lost. Please connect your account again.',
-  },
-  // Формулировку требует API Use Policy Trakt (раздел о брендинге).
-  'trakt_powered': {
-    'ru': 'Kadr использует Trakt, но не одобрен и не сертифицирован Trakt.',
-    'en': 'Kadr uses Trakt but is not endorsed or certified by Trakt.',
-  },
   'about_tvdb': {
     'ru': 'Данные о фильмах и сериалах — также TheTVDB (thetvdb.com)',
     'en': 'Movie & TV data also by TheTVDB (thetvdb.com)',
@@ -888,8 +814,8 @@ const Map<String, Map<String, String>> _strings = {
   },
   'set_group_sync': {'ru': 'Бэкап и синхронизация', 'en': 'Backup & sync'},
   'set_hint_sync': {
-    'ru': 'Автобэкап, WebDAV, копия в файл, Trakt',
-    'en': 'Auto backup, WebDAV, backup file, Trakt',
+    'ru': 'Автобэкап, WebDAV, копия в файл',
+    'en': 'Auto backup, WebDAV, backup file',
   },
   'set_backup_file': {'ru': 'Копия в файл', 'en': 'Backup file'},
   'set_backup_file_sub': {

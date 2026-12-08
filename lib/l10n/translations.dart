@@ -567,7 +567,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'set_group_notifications': 'Benachrichtigungen',
     'set_hint_notifications': 'Neue Episoden: Banner in der App und Push',
     'set_group_sync': 'Sicherung und Synchronisierung',
-    'set_hint_sync': 'Automatische Sicherung, WebDAV, Sicherungsdatei, Trakt',
+    'set_hint_sync': 'Automatische Sicherung, WebDAV, Sicherungsdatei',
     'set_backup_file': 'Sicherungsdatei',
     'set_backup_file_sub':
         'Sicherung erstellen oder wiederherstellen, CSV aus anderen Trackern importieren',
@@ -889,37 +889,6 @@ const Map<String, Map<String, String>> kTranslations = {
     'auto_backup_never': 'Noch keine Sicherungen',
     'auto_backup_last': 'Letzte Sicherung: {when}',
     'choose': 'Wählen',
-    'trakt_sub': 'Gesehenes und Listen synchronisieren',
-    'trakt_intro':
-        'Synchronisiere Gesehenes, Merkliste und Bewertungen mit Trakt. Kadr bleibt die Quelle der Wahrheit — die Synchronisierung fügt nur hinzu und füllt Lücken, löscht oder überschreibt nichts.',
-    'trakt_limits_note':
-        'Kostenloses Trakt-Konto: Merkliste bis 250, Verlauf bis 100.000, Bewertungen bis 10.000. Mehr — Trakt VIP (kostenpflichtig, bei Trakt).',
-    'trakt_connect': 'Trakt verbinden',
-    'trakt_disconnect': 'Trakt trennen',
-    'trakt_connected': 'Trakt verbunden',
-    'trakt_activate':
-        'Öffne die Trakt-Seite und gib diesen Code ein (zum Kopieren tippen):',
-    'trakt_open_activate': 'Trakt-Seite öffnen',
-    'trakt_push': 'Zu Trakt senden',
-    'trakt_pull': 'Von Trakt laden',
-    'trakt_pushing': 'Sende zu Trakt…',
-    'trakt_pulling': 'Lade von Trakt…',
-    'trakt_done': 'Fertig',
-    'trakt_sync_ratings': 'Bewertungen synchronisieren',
-    'trakt_ratings_note':
-        'Kadr gewinnt: deine Bewertungen werden nie von Trakt überschrieben',
-    'trakt_login_failed': 'Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
-    'trakt_error_network':
-        'Trakt ist nicht erreichbar. Prüfe dein Internet und versuche es erneut.',
-    'trakt_error_server': 'Trakt antwortet gerade nicht. Versuche es etwas später.',
-    'trakt_error_app':
-        'Trakt lässt Kadr gerade nicht herein. Wir beheben das, versuche es später.',
-    'trakt_limit':
-        'Ein Teil passte nicht: kostenlose Trakt-Konten haben ein Limit. Der Rest wurde gesendet.',
-    'trakt_reconnect':
-        'Die Verbindung zu Trakt wurde getrennt. Verbinde dein Konto erneut.',
-    'trakt_powered':
-        'Kadr nutzt Trakt, wird aber von Trakt weder unterstützt noch zertifiziert.',
     'poster_change': 'Poster ändern',
     'poster_reset': 'Original wiederherstellen',
     'mark_finished': 'Serie beendet',
@@ -2007,7 +1976,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'set_group_notifications': 'Notifications',
     'set_hint_notifications': "Nouveaux épisodes : bannière dans l'app et push",
     'set_group_sync': 'Sauvegarde et synchronisation',
-    'set_hint_sync': 'Sauvegarde auto, WebDAV, fichier de sauvegarde, Trakt',
+    'set_hint_sync': 'Sauvegarde auto, WebDAV, fichier de sauvegarde',
     'set_backup_file': 'Fichier de sauvegarde',
     'set_backup_file_sub':
         "Créer ou restaurer une sauvegarde, importer un CSV d'autres trackers",
@@ -2329,37 +2298,6 @@ const Map<String, Map<String, String>> kTranslations = {
     'auto_backup_never': 'Aucune sauvegarde pour l\'instant',
     'auto_backup_last': 'Dernière sauvegarde : {when}',
     'choose': 'Choisir',
-    'trakt_sub': 'Synchroniser vus et listes',
-    'trakt_intro':
-        'Synchronise tes films vus, ta liste et tes notes avec Trakt. Kadr reste la source de vérité — la synchro ne fait qu\'ajouter et compléter, sans rien supprimer ni écraser.',
-    'trakt_limits_note':
-        'Compte Trakt gratuit : liste jusqu\'à 250, historique jusqu\'à 100 000, notes jusqu\'à 10 000. Plus — Trakt VIP (payant, côté Trakt).',
-    'trakt_connect': 'Connecter Trakt',
-    'trakt_disconnect': 'Déconnecter Trakt',
-    'trakt_connected': 'Trakt connecté',
-    'trakt_activate':
-        'Ouvre la page Trakt et saisis ce code (appuie pour copier) :',
-    'trakt_open_activate': 'Ouvrir la page Trakt',
-    'trakt_push': 'Envoyer vers Trakt',
-    'trakt_pull': 'Charger depuis Trakt',
-    'trakt_pushing': 'Envoi vers Trakt…',
-    'trakt_pulling': 'Chargement depuis Trakt…',
-    'trakt_done': 'Terminé',
-    'trakt_sync_ratings': 'Synchroniser les notes',
-    'trakt_ratings_note':
-        'Kadr prime : tes notes ne sont jamais écrasées par Trakt',
-    'trakt_login_failed': 'Échec de la connexion. Réessaie.',
-    'trakt_error_network':
-        'Impossible de joindre Trakt. Vérifie ta connexion internet et réessaie.',
-    'trakt_error_server':
-        'Trakt ne répond pas pour le moment. Réessaie un peu plus tard.',
-    'trakt_error_app':
-        'Trakt ne laisse pas encore entrer Kadr. Nous réparons, réessaie plus tard.',
-    'trakt_limit':
-        'Une partie n\'a pas pu être ajoutée : les comptes Trakt gratuits ont une limite. Le reste a été envoyé.',
-    'trakt_reconnect': 'La connexion à Trakt a été perdue. Reconnecte ton compte.',
-    'trakt_powered':
-        'Kadr utilise Trakt mais n\'est ni approuvé ni certifié par Trakt.',
     'poster_change': 'Changer l\'affiche',
     'poster_reset': 'Rétablir l\'original',
     'mark_finished': 'Série terminée',
@@ -3437,7 +3375,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'set_group_notifications': 'Notificaciones',
     'set_hint_notifications': 'Nuevos episodios: banner en la app y push',
     'set_group_sync': 'Copia de seguridad y sincronización',
-    'set_hint_sync': 'Copia automática, WebDAV, archivo de copia, Trakt',
+    'set_hint_sync': 'Copia automática, WebDAV, archivo de copia',
     'set_backup_file': 'Archivo de copia',
     'set_backup_file_sub':
         'Crear o restaurar una copia, importar CSV de otros trackers',
@@ -3760,36 +3698,6 @@ const Map<String, Map<String, String>> kTranslations = {
     'auto_backup_never': 'Aún no hay copias',
     'auto_backup_last': 'Última copia: {when}',
     'choose': 'Elegir',
-    'trakt_sub': 'Sincronizar vistos y listas',
-    'trakt_intro':
-        'Sincroniza lo visto, tu lista y tus valoraciones con Trakt. Kadr sigue siendo la fuente de verdad: la sincronización solo añade y completa, nunca borra ni sobrescribe.',
-    'trakt_limits_note':
-        'Cuenta Trakt gratuita: lista hasta 250, historial hasta 100.000, valoraciones hasta 10.000. Más — Trakt VIP (de pago, en Trakt).',
-    'trakt_connect': 'Conectar Trakt',
-    'trakt_disconnect': 'Desconectar Trakt',
-    'trakt_connected': 'Trakt conectado',
-    'trakt_activate':
-        'Abre la página de Trakt e introduce este código (toca para copiar):',
-    'trakt_open_activate': 'Abrir la página de Trakt',
-    'trakt_push': 'Enviar a Trakt',
-    'trakt_pull': 'Cargar desde Trakt',
-    'trakt_pushing': 'Enviando a Trakt…',
-    'trakt_pulling': 'Cargando desde Trakt…',
-    'trakt_done': 'Listo',
-    'trakt_sync_ratings': 'Sincronizar valoraciones',
-    'trakt_ratings_note':
-        'Manda Kadr: tus valoraciones nunca se sobrescriben desde Trakt',
-    'trakt_login_failed': 'Error al iniciar sesión. Inténtalo de nuevo.',
-    'trakt_error_network':
-        'No se puede conectar con Trakt. Revisa tu internet e inténtalo de nuevo.',
-    'trakt_error_server': 'Trakt no responde ahora mismo. Inténtalo un poco más tarde.',
-    'trakt_error_app':
-        'Trakt todavía no deja entrar a Kadr. Lo estamos arreglando, inténtalo más tarde.',
-    'trakt_limit':
-        'Una parte no cupo: las cuentas gratuitas de Trakt tienen un límite. El resto se envió.',
-    'trakt_reconnect':
-        'Se perdió la conexión con Trakt. Vuelve a conectar tu cuenta.',
-    'trakt_powered': 'Kadr usa Trakt, pero Trakt no lo respalda ni lo certifica.',
     'poster_change': 'Cambiar póster',
     'poster_reset': 'Restaurar original',
     'mark_finished': 'Serie terminada',
@@ -4869,7 +4777,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'set_group_notifications': 'Notifiche',
     'set_hint_notifications': "Nuovi episodi: banner nell'app e push",
     'set_group_sync': 'Backup e sincronizzazione',
-    'set_hint_sync': 'Backup automatico, WebDAV, file di backup, Trakt',
+    'set_hint_sync': 'Backup automatico, WebDAV, file di backup',
     'set_backup_file': 'File di backup',
     'set_backup_file_sub':
         'Crea o ripristina un backup, importa CSV da altri tracker',
@@ -5190,35 +5098,6 @@ const Map<String, Map<String, String>> kTranslations = {
     'auto_backup_never': 'Ancora nessun backup',
     'auto_backup_last': 'Ultimo backup: {when}',
     'choose': 'Scegli',
-    'trakt_sub': 'Sincronizza visti e liste',
-    'trakt_intro':
-        'Sincronizza visti, watchlist e voti con Trakt. Kadr resta la fonte di verità: la sincronizzazione aggiunge e completa soltanto, non elimina né sovrascrive.',
-    'trakt_limits_note':
-        'Account Trakt gratuito: watchlist fino a 250, cronologia fino a 100.000, voti fino a 10.000. Di più — Trakt VIP (a pagamento, su Trakt).',
-    'trakt_connect': 'Collega Trakt',
-    'trakt_disconnect': 'Scollega Trakt',
-    'trakt_connected': 'Trakt collegato',
-    'trakt_activate':
-        'Apri la pagina di Trakt e inserisci questo codice (tocca per copiare):',
-    'trakt_open_activate': 'Apri la pagina di Trakt',
-    'trakt_push': 'Invia a Trakt',
-    'trakt_pull': 'Carica da Trakt',
-    'trakt_pushing': 'Invio a Trakt…',
-    'trakt_pulling': 'Caricamento da Trakt…',
-    'trakt_done': 'Fatto',
-    'trakt_sync_ratings': 'Sincronizza i voti',
-    'trakt_ratings_note':
-        'Comanda Kadr: i tuoi voti non vengono mai sovrascritti da Trakt',
-    'trakt_login_failed': 'Accesso non riuscito. Riprova.',
-    'trakt_error_network': 'Impossibile raggiungere Trakt. Controlla internet e riprova.',
-    'trakt_error_server': 'Trakt non risponde in questo momento. Riprova tra poco.',
-    'trakt_error_app':
-        'Trakt non fa ancora entrare Kadr. Lo stiamo sistemando, riprova più tardi.',
-    'trakt_limit':
-        'Una parte non è entrata: gli account Trakt gratuiti hanno un limite. Il resto è stato inviato.',
-    'trakt_reconnect':
-        'La connessione a Trakt si è interrotta. Ricollega il tuo account.',
-    'trakt_powered': 'Kadr usa Trakt ma non è approvato né certificato da Trakt.',
     'poster_change': 'Cambia poster',
     'poster_reset': 'Ripristina originale',
     'mark_finished': 'Serie terminata',
@@ -6284,7 +6163,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'set_group_notifications': 'Notificações',
     'set_hint_notifications': 'Novos episódios: banner no app e push',
     'set_group_sync': 'Backup e sincronização',
-    'set_hint_sync': 'Backup automático, WebDAV, arquivo de backup, Trakt',
+    'set_hint_sync': 'Backup automático, WebDAV, arquivo de backup',
     'set_backup_file': 'Arquivo de backup',
     'set_backup_file_sub':
         'Criar ou restaurar um backup, importar CSV de outros trackers',
@@ -6606,36 +6485,6 @@ const Map<String, Map<String, String>> kTranslations = {
     'auto_backup_never': 'Nenhum backup ainda',
     'auto_backup_last': 'Último backup: {when}',
     'choose': 'Escolher',
-    'trakt_sub': 'Sincronizar vistos e listas',
-    'trakt_intro':
-        'Sincronize vistos, lista e avaliações com o Trakt. O Kadr continua sendo a fonte da verdade — a sincronização apenas adiciona e preenche, nunca apaga nem sobrescreve.',
-    'trakt_limits_note':
-        'Conta Trakt gratuita: lista até 250, histórico até 100.000, avaliações até 10.000. Mais — Trakt VIP (pago, no lado do Trakt).',
-    'trakt_connect': 'Conectar Trakt',
-    'trakt_disconnect': 'Desconectar Trakt',
-    'trakt_connected': 'Trakt conectado',
-    'trakt_activate':
-        'Abra a página do Trakt e digite este código (toque para copiar):',
-    'trakt_open_activate': 'Abrir a página do Trakt',
-    'trakt_push': 'Enviar para o Trakt',
-    'trakt_pull': 'Carregar do Trakt',
-    'trakt_pushing': 'Enviando para o Trakt…',
-    'trakt_pulling': 'Carregando do Trakt…',
-    'trakt_done': 'Pronto',
-    'trakt_sync_ratings': 'Sincronizar avaliações',
-    'trakt_ratings_note':
-        'O Kadr manda: suas avaliações nunca são sobrescritas pelo Trakt',
-    'trakt_login_failed': 'Falha ao entrar. Tente novamente.',
-    'trakt_error_network':
-        'Não foi possível acessar o Trakt. Verifique sua internet e tente novamente.',
-    'trakt_error_server': 'O Trakt não está respondendo agora. Tente um pouco mais tarde.',
-    'trakt_error_app':
-        'O Trakt ainda não deixa o Kadr entrar. Estamos corrigindo, tente mais tarde.',
-    'trakt_limit':
-        'Uma parte não coube: contas gratuitas do Trakt têm um limite. O resto foi enviado.',
-    'trakt_reconnect': 'A conexão com o Trakt caiu. Conecte sua conta novamente.',
-    'trakt_powered':
-        'O Kadr usa o Trakt, mas não é endossado nem certificado pelo Trakt.',
     'poster_change': 'Alterar pôster',
     'poster_reset': 'Restaurar original',
     'mark_finished': 'Terminei a série',
