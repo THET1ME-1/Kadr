@@ -110,7 +110,18 @@ async function sha256Hex(s) {
   return toHex(new Uint8Array(buf));
 }
 
-const TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 дней
+export const TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 дней
+
+// Вход живёт 90 дней с последнего захода, а не с момента входа: пока человек
+// пользуется приложением, его не выкидывает (09.12.2026 владельца выкинуло ровно
+// через 90 дней после входа). Продлеваем не чаще раза в сутки, чтобы не писать
+// в базу на каждый запрос. Вернёт новый срок или null, если продлевать не нужно.
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+export function renewedExpiry(expiresAt, ts) {
+  if (expiresAt < ts) return null;
+  if (expiresAt - ts > TOKEN_TTL_MS - RENEW_AFTER_MS) return null;
+  return ts + TOKEN_TTL_MS;
+}
 
 // Создаёт сессию: генерит случайный токен, кладёт в БД его ХЕШ + срок жизни,
 // возвращает клиенту сам токен (в БД его нет — только хеш).
@@ -240,6 +251,12 @@ async function authenticate(request, env) {
       .bind(await sha256Hex(m[1]))
       .run();
     return null;
+  }
+  const renewed = renewedExpiry(row.expires_at, now());
+  if (renewed !== null) {
+    await env.DB.prepare('UPDATE tokens SET expires_at = ? WHERE token_hash = ?')
+      .bind(renewed, await sha256Hex(m[1]))
+      .run();
   }
   return getUserById(env, row.user_id);
 }
