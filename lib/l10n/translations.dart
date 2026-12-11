@@ -1216,6 +1216,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'tv_mode_sub':
         'Bedienung per Fernbedienung. Auf Android TV schaltet er sich selbst ein',
     'about_tvdb': 'Film- und Seriendaten auch von TheTVDB (thetvdb.com)',
+    'about_noto': 'Animierte Emoji: Noto Emoji von Google, Lizenz CC BY 4.0',
     'source_code': 'Quellcode (GitHub)',
     'pick_media_no_images': 'Keine Stills verfügbar',
     'mark_watched_selected': 'Als gesehen markieren',
@@ -2710,6 +2711,7 @@ const Map<String, Map<String, String>> kTranslations = {
         "Commande à la télécommande. S'active tout seul sur Android TV",
     'about_tvdb':
         'Données films et séries également fournies par TheTVDB (thetvdb.com)',
+    'about_noto': 'Emoji animés : Noto Emoji de Google, licence CC BY 4.0',
     'source_code': 'Code source (GitHub)',
     'pick_media_no_images': 'Aucune image disponible',
     'mark_watched_selected': 'Marquer comme vus',
@@ -4201,6 +4203,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'tv_mode_sub': 'Manejo con el mando. Se activa solo en Android TV',
     'about_tvdb':
         'Datos de películas y series también de TheTVDB (thetvdb.com)',
+    'about_noto': 'Emoji animados: Noto Emoji de Google, licencia CC BY 4.0',
     'source_code': 'Código fuente (GitHub)',
     'pick_media_no_images': 'No hay fotogramas disponibles',
     'mark_watched_selected': 'Marcar como vistos',
@@ -5686,6 +5689,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'tv_mode': 'Modalità TV',
     'tv_mode_sub': 'Uso con il telecomando. Su Android TV si attiva da sola',
     'about_tvdb': 'Dati di film e serie anche da TheTVDB (thetvdb.com)',
+    'about_noto': 'Emoji animate: Noto Emoji di Google, licenza CC BY 4.0',
     'source_code': 'Codice sorgente (GitHub)',
     'pick_media_no_images': 'Nessun fotogramma disponibile',
     'mark_watched_selected': 'Segna come visti',
@@ -7165,6 +7169,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'tv_mode': 'Modo TV',
     'tv_mode_sub': 'Uso com o controle remoto. Liga sozinho na Android TV',
     'about_tvdb': 'Dados de filmes e séries também do TheTVDB (thetvdb.com)',
+    'about_noto': 'Emoji animados: Noto Emoji do Google, licença CC BY 4.0',
     'source_code': 'Código-fonte (GitHub)',
     'pick_media_no_images': 'Nenhuma imagem disponível',
     'mark_watched_selected': 'Marcar como vistos',

@@ -10,6 +10,7 @@ import '../../services/social/social_controller.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/diary_catalog.dart';
 import '../user_avatar.dart';
+import 'mood_animation.dart';
 
 /// Подпись эмоции: из каталога, из своих или пусто.
 String moodLabel(String emoji) =>
@@ -244,7 +245,9 @@ class DiaryChip extends StatelessWidget {
               spacing: 6,
               children: [
                 if (emoji != null)
-                  Text(emoji!, style: const TextStyle(fontSize: 18)),
+                  // Тот же рисунок Noto, что в сетке «Эмоций», и тоже
+                  // оживает при выборе.
+                  MoodAnimation(emoji: emoji!, size: 22, play: selected),
                 if (icon != null) Icon(icon, size: 18, color: fg),
                 Text(
                   label,

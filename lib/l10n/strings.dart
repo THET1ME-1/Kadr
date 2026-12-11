@@ -128,6 +128,10 @@ const Map<String, Map<String, String>> _strings = {
     'ru': 'Управление с пульта. На Android TV включается сам',
     'en': 'Remote control layout. Turns on by itself on Android TV',
   },
+  'about_noto': {
+    'ru': 'Анимированные эмодзи — Noto Emoji от Google, лицензия CC BY 4.0',
+    'en': 'Animated emoji: Noto Emoji by Google, licensed CC BY 4.0',
+  },
   'about_tvdb': {
     'ru': 'Данные о фильмах и сериалах — также TheTVDB (thetvdb.com)',
     'en': 'Movie & TV data also by TheTVDB (thetvdb.com)',

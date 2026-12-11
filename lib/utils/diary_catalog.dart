@@ -155,7 +155,7 @@ final List<MoodGroup> kMoodGroups = [
         ),
       ),
       MoodDef(
-        '🕰️',
+        '🥲',
         _l(
           'Ностальгия',
           'Nostalgic',
@@ -441,7 +441,7 @@ final List<MoodGroup> kMoodGroups = [
         ),
       ),
       MoodDef(
-        '🧩',
+        '😵‍💫',
         _l(
           'Запутанно',
           'Confusing',
@@ -578,12 +578,29 @@ final List<MoodGroup> kMoodGroups = [
 
 /// Эмоция каталога по эмодзи или null.
 MoodDef? moodDef(String emoji) {
+  final e = kMoodRenamed[emoji] ?? emoji;
   for (final g in kMoodGroups) {
     for (final m in g.moods) {
-      if (m.emoji == emoji) return m;
+      if (m.emoji == e) return m;
     }
   }
   return null;
+}
+
+/// Эмодзи 0.33.0, заменённые на анимированные: записи с ними сохраняют
+/// подпись своей эмоции.
+const Map<String, String> kMoodRenamed = {'🕰️': '🥲', '🧩': '😵‍💫'};
+
+/// Файл анимации Noto эмодзи [emoji] в `assets/emoji/` (код без FE0F).
+/// Null — анимации нет: свои эмоции и неизвестные рисуются текстом.
+String? moodAnimationAsset(String emoji) {
+  final e = kMoodRenamed[emoji] ?? emoji;
+  if (moodDef(e) == null) return null;
+  final code = [
+    for (final r in e.runes)
+      if (r != 0xfe0f) r.toRadixString(16),
+  ].join('_');
+  return 'assets/emoji/$code.json';
 }
 
 /// Эмоции, с которых начинается строка в окне, пока своей истории нет.

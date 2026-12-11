@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kadr/l10n/locale_controller.dart';
 import 'package:kadr/models/diary_book.dart';
@@ -209,5 +212,26 @@ void main() {
     expect(p.id, personIdFromFriend('u2'));
     expect(repo.personForFriend('u2', 'Лиза К.'), same(p));
     expect(repo.diaryBook.people.length, 2);
+  });
+
+  test('у каждой эмоции каталога есть анимация Noto, файл читается', () {
+    for (final g in kMoodGroups) {
+      for (final m in g.moods) {
+        final asset = moodAnimationAsset(m.emoji);
+        expect(asset, isNotNull, reason: m.emoji);
+        final f = File(asset!);
+        expect(f.existsSync(), isTrue, reason: '${m.emoji}: нет $asset');
+        final j = jsonDecode(f.readAsStringSync()) as Map;
+        expect(j['layers'], isNotEmpty, reason: '${m.emoji}: пустая анимация');
+      }
+    }
+  });
+
+  test('эмодзи, заменённые на анимированные, сохраняют подпись', () async {
+    await LocaleController.instance.setCode('ru');
+    expect(moodDef('🕰️')!.label, 'Ностальгия');
+    expect(moodDef('🧩')!.label, 'Запутанно');
+    expect(moodAnimationAsset('🕰️'), moodAnimationAsset('🥲'));
+    expect(moodAnimationAsset('🫠'), isNull, reason: 'своя эмоция — текстом');
   });
 }

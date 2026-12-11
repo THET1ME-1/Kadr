@@ -7,6 +7,7 @@ import '../../services/movie_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/diary_catalog.dart';
 import '../../widgets/diary/diary_parts.dart';
+import '../../widgets/diary/mood_animation.dart';
 import '../../widgets/fit_text.dart';
 
 /// Открывает экран всех эмоций. Возвращает новый выбор или null, если
@@ -164,10 +165,7 @@ class _EmotionScreenState extends State<EmotionScreen>
                       children: [
                         for (final e in _sel)
                           InputChip(
-                            avatar: Text(
-                              e,
-                              style: const TextStyle(fontSize: 18),
-                            ),
+                            avatar: MoodAnimation(emoji: e, size: 22),
                             label: Text(moodLabel(e)),
                             selected: true,
                             showCheckmark: false,
@@ -357,7 +355,8 @@ class _MoodTile extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 8,
                     children: [
-                      Text(emoji, style: const TextStyle(fontSize: 34)),
+                      // Оживает при выборе: огонь горит, слёзы текут.
+                      MoodAnimation(emoji: emoji, size: 40, play: selected),
                       Text(
                         label,
                         textAlign: TextAlign.center,
