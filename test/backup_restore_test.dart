@@ -36,7 +36,7 @@ void main() {
         'movies': [movie('a'), movie('b')],
         'series': [series('s1')],
         'lists': [
-          const MovieList(name: 'Любимое', movieUuids: ['a']).toJson(),
+          MovieList(name: 'Любимое', movieUuids: ['a']).toJson(),
         ],
       });
 
@@ -88,7 +88,7 @@ void main() {
           ],
           'series': [series('s2')],
           'lists': [
-            const MovieList(name: 'Любимое', movieUuids: ['z']).toJson(),
+            MovieList(name: 'Любимое', movieUuids: ['z']).toJson(),
           ],
         }),
         merge: true,

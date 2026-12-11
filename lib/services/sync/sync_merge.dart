@@ -100,31 +100,36 @@ Map<String, dynamic> mergeSnapshots(
   }
 
   // ------------------------------ Списки ------------------------------
-  final ll = {
-    for (final j in _mapList(local['lists'])) '${j['name']}': j
+  // Список узнаётся по id. Старые версии id не пишут: такой список ищем
+  // среди своих по имени, иначе он завёлся бы вторым экземпляром.
+  // Сопоставление по имени работает в обе стороны: старым может оказаться
+  // и свой список, и пришедший.
+  final localJson = _mapList(local['lists']);
+  final remoteJson = _mapList(remote['lists']);
+  String keyOf(Map<String, dynamic> j, List<Map<String, dynamic>> other) {
+    final l = MovieList.fromJson(j);
+    if (j['id'] != null) return l.id;
+    for (final o in other) {
+      if (o['id'] != null && o['name'] == l.name) return '${o['id']}';
+    }
+    return l.id;
+  }
+
+  final ll = <String, MovieList>{
+    for (final j in localJson) keyOf(j, remoteJson): MovieList.fromJson(j),
   };
-  final rl = {
-    for (final j in _mapList(remote['lists'])) '${j['name']}': j
+  final rl = <String, MovieList>{
+    for (final j in remoteJson) keyOf(j, localJson): MovieList.fromJson(j),
   };
   final lists = <Map<String, dynamic>>[];
   for (final k in {...ll.keys, ...rl.keys}) {
     final a = ll[k], b = rl[k];
     if (a != null && b != null) {
-      final uuids = <String>{
-        ...(a['movieUuids'] as List? ?? []).map((e) => '$e'),
-        ...(b['movieUuids'] as List? ?? []).map((e) => '$e'),
-      }.toList();
-      // Признак публичного списка (наследие TV Time) не теряем: хватит
-      // одной стороны.
-      lists.add({
-        ...a,
-        'movieUuids': uuids,
-        'public': a['public'] == true || b['public'] == true,
-      });
+      lists.add(_mergeList(a, b).toJson());
     } else if (a != null) {
-      lists.add(a);
+      lists.add(a.toJson());
     } else {
-      lists.add(b!);
+      lists.add(b!.toJson());
       stats.addedLists++;
     }
   }
@@ -142,6 +147,34 @@ Map<String, dynamic> mergeSnapshots(
     'lists': lists,
     if (!book.isEmpty) 'diary': book.toJson(),
   };
+}
+
+/// Один список с двух сторон. Обе правлены новой версией — берётся позднее
+/// правленая целиком: так убранное и удалённое не возвращается. Если одна
+/// сторона из старой версии (без момента правки), позиции складываются, как
+/// раньше, а имя, описание и удаление берутся у правленой.
+MovieList _mergeList(MovieList a, MovieList b) {
+  final ea = a.editedAt, eb = b.editedAt;
+  if (ea != null && eb != null) {
+    return eb.isAfter(ea) ? b : a;
+  }
+  final base = ea != null || eb == null ? a : b;
+  final other = identical(base, a) ? b : a;
+  return MovieList(
+    id: base.id,
+    name: base.name,
+    description: base.description ?? other.description,
+    items: [
+      ...base.items,
+      for (final r in other.items)
+        if (!base.items.contains(r)) r,
+    ],
+    // Признак публичного списка (наследие TV Time) не теряем: хватит
+    // одной стороны.
+    public: a.public || b.public,
+    editedAt: base.editedAt,
+    deleted: base.deleted,
+  );
 }
 
 /// Справочники дневника: запись узнаётся по id (эмоция — по эмодзи),

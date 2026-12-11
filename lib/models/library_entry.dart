@@ -1465,23 +1465,85 @@ class WatchedEntry {
       : (part != null ? viewing!.parts[part!].date : viewing?.date);
 }
 
-/// Пользовательский список фильмов.
+/// Позиция списка: фильм по uuid.
+String movieRef(String uuid) => 'm:$uuid';
+
+/// Позиция списка: сериал по tvShowId.
+String seriesRef(String tvShowId) => 's:$tvShowId';
+
+/// Свой список: фильмы и сериалы в порядке, который задал человек.
+///
+/// Позиции лежат в [items] (`m:<uuid>`, `s:<tvShowId>`). Рядом пишется
+/// `movieUuids` — только фильмы: так список читают старые версии и копии.
+/// Список узнаётся по [id]; у списков старых версий его нет, тогда id
+/// выводится из имени, чтобы два устройства получили одинаковый.
 class MovieList {
-  final String name;
-  final List<String> movieUuids;
-  final bool public;
+  final String id;
+  String name;
+  String? description;
+  final List<String> items;
+  bool public;
 
-  const MovieList(
-      {required this.name, required this.movieUuids, this.public = false});
+  /// Когда список правили: состав, порядок, имя или описание. По нему
+  /// синхронизация берёт свежую версию целиком, а не складывает позиции —
+  /// иначе убранный фильм возвращался со второго устройства.
+  DateTime? editedAt;
 
-  factory MovieList.fromJson(Map<String, dynamic> j) => MovieList(
-        name: j['name'] as String? ?? '',
-        movieUuids: (j['movieUuids'] as List? ?? []).map((e) => '$e').toList(),
-        public: j['public'] == true,
-      );
+  /// Список удалён; запись остаётся, чтобы удаление доехало до второго
+  /// устройства.
+  bool deleted;
 
-  Map<String, dynamic> toJson() =>
-      {'name': name, 'movieUuids': movieUuids, 'public': public};
+  MovieList({
+    String? id,
+    required this.name,
+    this.description,
+    List<String>? items,
+    List<String>? movieUuids,
+    this.public = false,
+    this.editedAt,
+    this.deleted = false,
+  })  : id = id ?? 'l:$name',
+        items = items ?? [for (final u in movieUuids ?? const []) movieRef(u)];
+
+  /// Фильмы списка по порядку.
+  List<String> get movieUuids => [
+        for (final r in items)
+          if (r.startsWith('m:')) r.substring(2),
+      ];
+
+  /// Сериалы списка по порядку.
+  List<String> get seriesIds => [
+        for (final r in items)
+          if (r.startsWith('s:')) r.substring(2),
+      ];
+
+  factory MovieList.fromJson(Map<String, dynamic> j) {
+    final name = j['name'] as String? ?? '';
+    return MovieList(
+      id: j['id'] as String?,
+      name: name,
+      description: j['description'] as String?,
+      items: j['items'] is List
+          ? [for (final r in j['items'] as List) '$r']
+          : null,
+      movieUuids: [for (final u in (j['movieUuids'] as List? ?? [])) '$u'],
+      public: j['public'] == true,
+      editedAt: j['edited'] == null ? null : DateTime.tryParse('${j['edited']}'),
+      deleted: j['deleted'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        if (description != null && description!.isNotEmpty)
+          'description': description,
+        'items': items,
+        'movieUuids': movieUuids,
+        'public': public,
+        if (editedAt != null) 'edited': editedAt!.toIso8601String(),
+        if (deleted) 'deleted': true,
+      };
 }
 
 /// Разбор рецензии из JSON; мусор вместо объекта даёт null.

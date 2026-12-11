@@ -39,6 +39,7 @@ import 'social/media_image_picker.dart';
 import 'share_card_sheet.dart';
 import 'when_watched_sheet.dart';
 import 'review/movie_reviews_section.dart';
+import 'lists/list_picker_sheet.dart';
 import 'viewing/drop_sheet.dart';
 import 'viewing/viewing_delete.dart';
 import 'viewing/viewing_host.dart';
@@ -1085,117 +1086,8 @@ class _MovieScreenState extends State<MovieScreen> {
     }
   }
 
-  void _manageListsSheet(LibraryMovie m) {
-    final scheme = Theme.of(context).colorScheme;
-    final ctl = TextEditingController();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: scheme.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (sheetCtx, setSheet) {
-          final lists = _repo.lists;
-          final inLists = _repo.listsForMovie(m.uuid).toSet();
-          return SafeArea(
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 12),
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 14, 24, 6),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        tr('manage_lists'),
-                        style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Flexible(
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: [
-                        if (lists.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-                            child: Text(
-                              tr('no_lists_yet'),
-                              style: TextStyle(
-                                fontFamily: AppTheme.bodyFont,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        for (final l in lists)
-                          CheckboxListTile(
-                            value: inLists.contains(l.name),
-                            title: Text(
-                              l.name,
-                              style: const TextStyle(
-                                fontFamily: AppTheme.bodyFont,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            onChanged: (_) {
-                              _repo.toggleInList(l.name, m.uuid);
-                              setSheet(() {});
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: ctl,
-                            decoration: InputDecoration(
-                              hintText: tr('new_list'),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        FilledButton(
-                          onPressed: () {
-                            _repo.createList(ctl.text, withMovieUuid: m.uuid);
-                            ctl.clear();
-                            setSheet(() {});
-                          },
-                          child: Text(tr('create')),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  void _manageListsSheet(LibraryMovie m) =>
+      showListPicker(context, movieRef(m.uuid));
 
   Widget _statusChip(ColorScheme scheme, LibraryMovie m) {
     // Брошенный фильм лежит в «Просмотрено» попыткой, но статус у него свой.

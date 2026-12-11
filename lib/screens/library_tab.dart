@@ -784,7 +784,7 @@ class _LibraryTabState extends State<LibraryTab> {
                             ),
                             onTap: () {
                               Navigator.pop(sheetCtx);
-                              _applyAddToList(l.name, uuids);
+                              _applyAddToList(l.id, uuids);
                             },
                           ),
                       ],
@@ -824,18 +824,20 @@ class _LibraryTabState extends State<LibraryTab> {
     );
   }
 
-  /// Добавляет фильмы в список (создаёт при [create]); добавляет только тех,
-  /// кого там ещё нет — чтобы не снять уже добавленных.
+  /// Добавляет фильмы в список [listOrName] — id списка, а с [create] имя
+  /// нового. Добавляет только тех, кого там ещё нет, — чтобы не снять уже
+  /// добавленных.
   Future<void> _applyAddToList(
-    String listName,
+    String listOrName,
     List<String> uuids, {
     bool create = false,
   }) async {
     final repo = MovieRepository.instance;
-    if (create) await repo.createList(listName);
+    final id =
+        create ? (await repo.createList(listOrName)).id : listOrName;
     for (final uuid in uuids) {
-      if (!repo.listsForMovie(uuid).contains(listName)) {
-        await repo.toggleInList(listName, uuid);
+      if (!repo.listById(id)!.items.contains(movieRef(uuid))) {
+        await repo.toggleInList(id, movieRef(uuid));
       }
     }
     if (!mounted) return;
@@ -844,7 +846,8 @@ class _LibraryTabState extends State<LibraryTab> {
       _selecting = false;
     });
     HapticFeedback.mediumImpact();
-    _snack(trf('batch_added_to_list', {'name': listName, 'n': uuids.length}));
+    _snack(trf('batch_added_to_list',
+        {'name': repo.listById(id)!.name, 'n': uuids.length}));
   }
 
   /// Пустой результат: если это ПОИСК (query не пуст) — предлагаем искать по

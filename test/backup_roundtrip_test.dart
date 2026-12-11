@@ -159,8 +159,15 @@ void main() {
         ],
       );
 
-  const fullList =
-      MovieList(name: 'Любимое', movieUuids: ['m'], public: true);
+  final fullList = MovieList(
+    id: 'l1',
+    name: 'Любимое',
+    description: 'Пересматривать зимой',
+    items: [movieRef('m'), seriesRef('s')],
+    public: true,
+    editedAt: later,
+    deleted: true,
+  );
 
   Map<String, dynamic> plain(Object o) =>
       jsonDecode(jsonEncode(o)) as Map<String, dynamic>;
@@ -254,7 +261,10 @@ void main() {
         'status', 'aired', 'lastSeason', 'nextSeason', 'nextNumber',
         'nextDate', 'checkedAt', //
       ],
-      'список': ['name', 'movieUuids', 'public'],
+      'список': [
+        'id', 'name', 'description', 'items', 'movieUuids', 'public',
+        'edited', 'deleted', //
+      ],
     };
 
     // Общая оценка фильма в образце пуста намеренно: она живёт в просмотре.

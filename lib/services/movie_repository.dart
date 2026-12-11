@@ -169,7 +169,9 @@ class MovieRepository extends ChangeNotifier {
   bool get hasData =>
       _movies.isNotEmpty || _series.isNotEmpty || _lists.isNotEmpty;
   List<LibrarySeries> get series => List.unmodifiable(_series);
-  List<MovieList> get lists => List.unmodifiable(_lists);
+  /// Живые свои списки (удалённые хранятся пометкой и сюда не входят).
+  List<MovieList> get lists =>
+      List.unmodifiable(_lists.where((l) => !l.deleted));
 
   Future<File> _file() async {
     final dir = await getApplicationDocumentsDirectory();
@@ -937,11 +939,11 @@ class MovieRepository extends ChangeNotifier {
   /// Импорт пользовательских списков (TV Time). По имени: новый добавляется,
   /// существующий пополняется недостающими uuid. Возвращает число новых списков.
   Future<int> importLists(List<MovieList> incoming) async {
-    var n = 0;
+    var n = 0, changed = false;
     for (final inc in incoming) {
       if (inc.name.trim().isEmpty) continue;
       MovieList? existing;
-      for (final l in _lists) {
+      for (final l in lists) {
         if (l.name == inc.name) {
           existing = l;
           break;
@@ -950,16 +952,22 @@ class MovieRepository extends ChangeNotifier {
       if (existing == null) {
         _lists.add(MovieList(
             name: inc.name,
-            movieUuids: [...inc.movieUuids],
-            public: inc.public));
+            items: [...inc.items],
+            public: inc.public,
+            editedAt: DateTime.now()));
         n++;
+        changed = true;
       } else {
-        for (final u in inc.movieUuids) {
-          if (!existing.movieUuids.contains(u)) existing.movieUuids.add(u);
+        for (final r in inc.items) {
+          if (!existing.items.contains(r)) {
+            existing.items.add(r);
+            existing.editedAt = DateTime.now();
+            changed = true;
+          }
         }
       }
     }
-    if (n > 0) {
+    if (changed) {
       notifyListeners();
       await _persist();
     }
@@ -2024,47 +2032,100 @@ class MovieRepository extends ChangeNotifier {
 
   // ------------------------------ списки ------------------------------
 
-  List<String> listsForMovie(String uuid) => _lists
-      .where((l) => l.movieUuids.contains(uuid))
-      .map((l) => l.name)
-      .toList();
-
-  Future<void> toggleInList(String listName, String uuid) async {
-    MovieList? l;
-    for (final x in _lists) {
-      if (x.name == listName) {
-        l = x;
-        break;
-      }
+  /// Список по id, удалённый тоже (для «Вернуть»).
+  MovieList? listById(String id) {
+    for (final l in _lists) {
+      if (l.id == id) return l;
     }
+    return null;
+  }
+
+  /// Живые списки, где есть позиция [ref] ([movieRef], [seriesRef]).
+  List<MovieList> listsForRef(String ref) =>
+      [for (final l in lists) if (l.items.contains(ref)) l];
+
+  /// Правка списка: момент правки и запись.
+  Future<void> _touchList(MovieList l) async {
+    l.editedAt = DateTime.now();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Кладёт позицию в конец списка или убирает её.
+  Future<void> toggleInList(String id, String ref) async {
+    final l = listById(id);
     if (l == null) return;
-    if (l.movieUuids.contains(uuid)) {
-      l.movieUuids.remove(uuid);
-    } else {
-      l.movieUuids.add(uuid);
+    if (!l.items.remove(ref)) l.items.add(ref);
+    await _touchList(l);
+  }
+
+  /// Убирает позицию; возвращает её место для «Вернуть» или null.
+  Future<int?> removeFromList(String id, String ref) async {
+    final l = listById(id);
+    final i = l?.items.indexOf(ref) ?? -1;
+    if (l == null || i < 0) return null;
+    l.items.removeAt(i);
+    await _touchList(l);
+    return i;
+  }
+
+  /// Ставит позицию на место [index] («Вернуть» после [removeFromList]).
+  Future<void> insertIntoList(String id, String ref, int index) async {
+    final l = listById(id);
+    if (l == null || l.items.contains(ref)) return;
+    l.items.insert(index.clamp(0, l.items.length), ref);
+    await _touchList(l);
+  }
+
+  /// Переставляет позицию на место [index].
+  Future<void> moveInList(String id, String ref, int index) async {
+    final l = listById(id);
+    if (l == null || !l.items.remove(ref)) return;
+    l.items.insert(index.clamp(0, l.items.length), ref);
+    await _touchList(l);
+  }
+
+  Future<void> updateList(String id, {String? name, String? description}) async {
+    final l = listById(id);
+    if (l == null) return;
+    if (name != null && name.trim().isNotEmpty) l.name = name.trim();
+    if (description != null) {
+      l.description = description.trim().isEmpty ? null : description.trim();
     }
-    notifyListeners();
-    await _persist();
+    await _touchList(l);
   }
 
-  Future<void> deleteList(String name) async {
-    _lists.removeWhere((l) => l.name == name);
-    notifyListeners();
-    await _persist();
+  /// Удаляет список пометкой: так удаление доезжает до второго устройства.
+  Future<void> deleteList(String id) async {
+    final l = listById(id);
+    if (l == null) return;
+    l.deleted = true;
+    await _touchList(l);
   }
 
-  Future<void> createList(String name, {String? withMovieUuid}) async {
+  Future<void> restoreList(String id) async {
+    final l = listById(id);
+    if (l == null) return;
+    l.deleted = false;
+    await _touchList(l);
+  }
+
+  /// Новый список. С [withRef] сразу кладёт в него позицию.
+  Future<MovieList> createList(String name,
+      {String? description, String? withRef}) async {
     final n = name.trim();
-    if (n.isEmpty || _lists.any((l) => l.name == n)) {
-      if (withMovieUuid != null && _lists.any((l) => l.name == n)) {
-        await toggleInList(n, withMovieUuid);
-      }
-      return;
-    }
-    _lists.add(MovieList(
-        name: n, movieUuids: withMovieUuid != null ? [withMovieUuid] : []));
+    final l = MovieList(
+      id: 'l${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+      name: n,
+      description:
+          description == null || description.trim().isEmpty ? null : description.trim(),
+      items: [?withRef],
+      editedAt: DateTime.now(),
+    );
+    _lists.add(l);
     notifyListeners();
     await _persist();
+    return l;
   }
 
   /// Сохраняет рецензию на просмотр [viewId] фильма: текст (Markdown) и разбор
