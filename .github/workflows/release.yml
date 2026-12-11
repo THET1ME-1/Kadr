@@ -138,5 +138,8 @@ jobs:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: Kadr ${{ steps.ver.outputs.name }}
           body_path: dist/notes.md
-          make_latest: true
+          # Тег с дефисом (v0.33.0-beta.1) — пробная сборка: пре-релиз, не
+          # «последний», чтобы самообновление не раздало её всем.
+          prerelease: ${{ contains(steps.ver.outputs.tag, '-') }}
+          make_latest: ${{ !contains(steps.ver.outputs.tag, '-') }}
           files: dist/Kadr-*.apk

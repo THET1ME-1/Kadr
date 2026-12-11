@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 import '../l10n/locale_controller.dart';
@@ -39,13 +40,16 @@ class UpdateService {
   /// null — успешно проверили, НЕ новее (последняя версия). Бросает при ошибке
   /// сети/API (чтобы «не удалось проверить» не выдавалось за «последняя версия»).
   static Future<UpdateInfo?> checkForUpdate(String currentVersion) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12);
     try {
       final request = await client.getUrl(_latestReleaseUri);
       // GitHub API требует User-Agent, иначе 403.
       request.headers.set(HttpHeaders.userAgentHeader, 'Kadr-Updater');
-      request.headers
-          .set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
+      request.headers.set(
+        HttpHeaders.acceptHeader,
+        'application/vnd.github+json',
+      );
       final response = await request.close();
       if (response.statusCode != 200) {
         throw HttpException('GitHub API ${response.statusCode}');
@@ -65,11 +69,14 @@ class UpdateService {
       return UpdateInfo(
         version: latest,
         notes: _localizedNotes(
-            (json['body'] ?? '').toString(), LocaleController.instance.code),
+          (json['body'] ?? '').toString(),
+          LocaleController.instance.code,
+        ),
         apkUrl: (apkUrl != null && apkUrl.isNotEmpty) ? apkUrl : null,
-        releaseUrl: (json['html_url'] ??
-                'https://github.com/$_owner/$_repo/releases/latest')
-            .toString(),
+        releaseUrl:
+            (json['html_url'] ??
+                    'https://github.com/$_owner/$_repo/releases/latest')
+                .toString(),
       );
     } finally {
       client.close();
@@ -87,7 +94,8 @@ class UpdateService {
         ..connectionTimeout = const Duration(seconds: 20);
       final request = await client.getUrl(Uri.parse(url));
       request.headers.set(HttpHeaders.userAgentHeader, 'Kadr-Updater');
-      final response = await request.close(); // редиректы следуются по умолчанию
+      final response = await request
+          .close(); // редиректы следуются по умолчанию
       if (response.statusCode != 200) {
         client.close();
         return null;
@@ -158,17 +166,41 @@ class UpdateService {
     return abiMatch ?? universal ?? firstApk;
   }
 
-  /// «0.2.10» > «0.2.2» (числовое сравнение по компонентам).
+  @visibleForTesting
+  static bool isNewer(String a, String b) => _isNewer(a, b);
+
+  /// «0.2.10» > «0.2.2» (числовое сравнение по компонентам). Пробная сборка
+  /// «0.33.0-beta.1» младше «0.33.0»: иначе после беты самообновление не
+  /// предложило бы финальный релиз. Беты одного номера сравниваются по
+  /// своему хвосту.
   static bool _isNewer(String a, String b) {
-    final pa = _parts(a);
-    final pb = _parts(b);
+    final (ca, ta) = _split(a);
+    final (cb, tb) = _split(b);
+    final c = _compare(_parts(ca), _parts(cb));
+    if (c != 0) return c > 0;
+    if (ta == null) return tb != null;
+    if (tb == null) return false;
+    return _compare(_parts(ta), _parts(tb)) > 0;
+  }
+
+  /// Номер и хвост пробной сборки: «0.33.0-beta.1» → («0.33.0», «1»).
+  static (String, String?) _split(String v) {
+    final dash = v.indexOf('-');
+    if (dash < 0) return (v, null);
+    return (
+      v.substring(0, dash),
+      v.substring(dash + 1).replaceAll(RegExp(r'[^0-9.]'), ''),
+    );
+  }
+
+  static int _compare(List<int> pa, List<int> pb) {
     final n = pa.length > pb.length ? pa.length : pb.length;
     for (var i = 0; i < n; i++) {
       final x = i < pa.length ? pa[i] : 0;
       final y = i < pb.length ? pb[i] : 0;
-      if (x != y) return x > y;
+      if (x != y) return x.compareTo(y);
     }
-    return false;
+    return 0;
   }
 
   static List<int> _parts(String v) =>
@@ -190,9 +222,10 @@ class UpdateService {
     }
 
     final chosen =
-        (code == 'ru' ? block('ru') : block('en')) ?? block('en') ?? block('ru');
-    final text =
-        (chosen != null && chosen.isNotEmpty) ? chosen : body.trim();
+        (code == 'ru' ? block('ru') : block('en')) ??
+        block('en') ??
+        block('ru');
+    final text = (chosen != null && chosen.isNotEmpty) ? chosen : body.trim();
     return _stripMarkdown(text);
   }
 
@@ -204,7 +237,9 @@ class UpdateService {
       l = l.replaceAll(RegExp(r'^\s{0,3}#{1,6}\s*'), ''); // заголовки
       l = l.replaceAll(RegExp(r'^\s*[-*]\s+'), '• '); // маркеры списка
       l = l.replaceAllMapped(
-          RegExp(r'\*\*([^*]+)\*\*'), (m) => m.group(1)!); // **жирный**
+        RegExp(r'\*\*([^*]+)\*\*'),
+        (m) => m.group(1)!,
+      ); // **жирный**
       l = l.replaceAllMapped(RegExp(r'`([^`]+)`'), (m) => m.group(1)!); // `код`
       if (RegExp(r'^\s*---+\s*$').hasMatch(l)) l = ''; // разделители
       return l;
