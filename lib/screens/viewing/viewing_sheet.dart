@@ -272,8 +272,6 @@ class _ViewingSheetState extends State<_ViewingSheet> {
   Widget _body(BuildContext context, List<Viewing> list, Viewing v) {
     final scheme = Theme.of(context).colorScheme;
     final prev = host.previousRated(v);
-    final diaryShown =
-        AppPrefs.instance.diaryEnabled || (v.diary?.isNotEmpty ?? false);
     final prevText = prev?.score.toStringAsFixed(1);
     return Padding(
       padding:
@@ -399,7 +397,9 @@ class _ViewingSheetState extends State<_ViewingSheet> {
                           size: 20, color: scheme.onSurfaceVariant),
                     ),
             ),
-            if (diaryShown) _diary(scheme, v),
+            // Дневник есть всегда, как «Когда» и «Рецензия»: настройка
+            // «Дневник» отвечает только за значок в ленте.
+            _diary(scheme, v),
             if (!host.isEpisode) _review(scheme, v),
             Row(
               spacing: 10,

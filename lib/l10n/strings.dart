@@ -2044,8 +2044,8 @@ const Map<String, Map<String, String>> _strings = {
   // --- Дневник просмотров ---
   'diary_settings_title': {'ru': 'Дневник просмотров', 'en': 'Watch diary'},
   'diary_settings_sub': {
-    'ru': 'Настроение, с кем, где и фото у каждого просмотра',
-    'en': 'Mood, who with, where and a photo for each watch',
+    'ru': 'Значок дневника у просмотров в ленте «Просмотрено»',
+    'en': 'A diary icon on watches in the Watched feed',
   },
   'diary_title': {'ru': 'Дневник просмотра', 'en': 'Diary entry'},
   'diary_mood': {'ru': 'Настроение', 'en': 'Mood'},
@@ -2770,7 +2770,7 @@ const Map<String, Map<String, String>> _strings = {
   // ---------------- Фильм в несколько заходов ----------------
   'pause_later': {'ru': 'Досмотрю потом', 'en': 'Finish later'},
   'pause_title': {'ru': 'Где остановились?', 'en': 'Where did you stop?'},
-  'pause_started': {'ru': 'Начал', 'en': 'Started'},
+  'pause_started': {'ru': 'Начал смотреть', 'en': 'Started watching'},
   'pause_chip': {'ru': 'Начат', 'en': 'Started'},
   'pause_on': {'ru': 'Начат {date}', 'en': 'Started {date}'},
   'pause_at_of': {

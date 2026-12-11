@@ -11,6 +11,7 @@ import '../models/library_entry.dart';
 import '../services/movie_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../utils/library_stats.dart';
 import '../utils/score.dart';
 import '../widgets/fit_text.dart';
 import '../widgets/poster.dart';
@@ -64,9 +65,12 @@ class _WrappedScreenState extends State<WrappedScreen> {
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/kadr_wrapped_$_year.png');
       await file.writeAsBytes(bytes.buffer.asUint8List());
-      await Share.shareXFiles([XFile(file.path, mimeType: 'image/png')],
-          subject: 'Kadr · ${tr('wrapped_title')} $_year');
-    } catch (_) {/* молча */}
+      await Share.shareXFiles([
+        XFile(file.path, mimeType: 'image/png'),
+      ], subject: 'Kadr · ${tr('wrapped_title')} $_year');
+    } catch (_) {
+      /* молча */
+    }
   }
 
   @override
@@ -92,19 +96,23 @@ class _WrappedScreenState extends State<WrappedScreen> {
               height: 52,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                children: [
-                  for (final y in _years) _yearChip(y),
-                ],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                children: [for (final y in _years) _yearChip(y)],
               ),
             ),
           Expanded(
             child: stats.total == 0
                 ? Center(
-                    child: Text(tr('wrapped_empty'),
-                        style: TextStyle(
-                            fontFamily: AppTheme.bodyFont,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    child: Text(
+                      tr('wrapped_empty'),
+                      style: TextStyle(
+                        fontFamily: AppTheme.bodyFont,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   )
                 : SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -128,9 +136,10 @@ class _WrappedScreenState extends State<WrappedScreen> {
         selected: sel,
         label: Text('$y'),
         labelStyle: TextStyle(
-            fontFamily: AppTheme.displayFont,
-            fontWeight: FontWeight.w700,
-            color: sel ? scheme.onPrimary : scheme.onSurfaceVariant),
+          fontFamily: AppTheme.displayFont,
+          fontWeight: FontWeight.w700,
+          color: sel ? scheme.onPrimary : scheme.onSurfaceVariant,
+        ),
         selectedColor: scheme.primary,
         showCheckmark: false,
         onSelected: (_) => setState(() => _year = y),
@@ -157,35 +166,48 @@ class _WrappedScreenState extends State<WrappedScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${tr('wrapped_title')} · $_year',
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                      color: scheme.onPrimary.withValues(alpha: 0.9))),
+              Text(
+                '${tr('wrapped_title')} · $_year',
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  color: scheme.onPrimary.withValues(alpha: 0.9),
+                ),
+              ),
               const SizedBox(height: 10),
-              Text('${s.movies + s.episodes}',
-                  style: TextStyle(
-                      fontFamily: AppTheme.displayFont,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 64,
-                      height: 1,
-                      color: scheme.onPrimary)),
-              Text(trf('wrapped_watched', {'m': s.movies, 'e': s.episodes}),
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                      color: scheme.onPrimary)),
+              Text(
+                '${s.movies + s.episodes}',
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFont,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 64,
+                  height: 1,
+                  color: scheme.onPrimary,
+                ),
+              ),
+              Text(
+                trf('wrapped_watched', {'m': s.movies, 'e': s.episodes}),
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  color: scheme.onPrimary,
+                ),
+              ),
               if (s.prevTotal > 0) ...[
                 const SizedBox(height: 8),
                 Text(
-                    trf(s.total >= s.prevTotal ? 'wrapped_more' : 'wrapped_less',
-                        {'n': (s.total - s.prevTotal).abs()}),
-                    style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontSize: 13,
-                        color: scheme.onPrimary.withValues(alpha: 0.9))),
+                  trf(
+                    s.total >= s.prevTotal ? 'wrapped_more' : 'wrapped_less',
+                    {'n': (s.total - s.prevTotal).abs()},
+                  ),
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFont,
+                    fontSize: 13,
+                    color: scheme.onPrimary.withValues(alpha: 0.9),
+                  ),
+                ),
               ],
             ],
           ),
@@ -194,17 +216,24 @@ class _WrappedScreenState extends State<WrappedScreen> {
         Row(
           children: [
             Expanded(
-                child: _statCard(Icons.schedule_rounded, '${s.hours}',
-                    tr('wrapped_hours'), scheme.secondaryContainer,
-                    scheme.onSecondaryContainer)),
+              child: _statCard(
+                Icons.schedule_rounded,
+                '${s.hours}',
+                tr('wrapped_hours'),
+                scheme.secondaryContainer,
+                scheme.onSecondaryContainer,
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
-                child: _statCard(
-                    Icons.star_rounded,
-                    s.avgScore > 0 ? s.avgScore.toStringAsFixed(1) : '—',
-                    tr('wrapped_avg'),
-                    scheme.tertiaryContainer,
-                    scheme.onTertiaryContainer)),
+              child: _statCard(
+                Icons.star_rounded,
+                s.avgScore > 0 ? s.avgScore.toStringAsFixed(1) : '—',
+                tr('wrapped_avg'),
+                scheme.tertiaryContainer,
+                scheme.onTertiaryContainer,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -224,67 +253,101 @@ class _WrappedScreenState extends State<WrappedScreen> {
         ],
         if (s.topEmotion != null) ...[
           const SizedBox(height: 12),
-          _wideCard(Icons.mood_rounded, tr('wrapped_mood'), s.topEmotion!,
-              big: true),
+          _wideCard(
+            Icons.mood_rounded,
+            tr('wrapped_mood'),
+            s.topEmotion!,
+            big: true,
+          ),
         ],
         if (s.topMovie != null) ...[
           const SizedBox(height: 16),
-          _hero(tr('wrapped_movie'), s.topMovie!.displayTitle,
-              s.topMovie!.posterUrl, s.topMovie!.currentScore),
+          _hero(
+            tr('wrapped_movie'),
+            s.topMovie!.displayTitle,
+            s.topMovie!.posterUrl,
+            s.topMovie!.currentScore,
+          ),
         ],
         if (s.topSeries != null) ...[
           const SizedBox(height: 12),
           _hero(
-              tr('wrapped_series'),
-              s.topSeries!.s.displayTitle,
-              s.topSeries!.s.posterUrl,
-              s.topSeries!.s.displayScore,
-              subtitle: trf('episodes_n', {'n': s.topSeries!.seen})),
+            tr('wrapped_series'),
+            s.topSeries!.s.displayTitle,
+            s.topSeries!.s.posterUrl,
+            s.topSeries!.s.displayScore,
+            subtitle: trf('episodes_n', {'n': s.topSeries!.seen}),
+          ),
         ],
         const SizedBox(height: 14),
         Center(
-          child: Text('Kadr',
-              style: TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6))),
+          child: Text(
+            'Kadr',
+            style: TextStyle(
+              fontFamily: AppTheme.displayFont,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _statCard(IconData icon, String value, String label, Color bg, Color fg) {
+  Widget _statCard(
+    IconData icon,
+    String value,
+    String label,
+    Color bg,
+    Color fg,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(22),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: fg, size: 22),
           const SizedBox(height: 10),
-          Text(value,
-              style: TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 30,
-                  color: fg)),
-          Text(label,
-              style: TextStyle(
-                  fontFamily: AppTheme.bodyFont, fontSize: 12.5, color: fg)),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: AppTheme.displayFont,
+              fontWeight: FontWeight.w800,
+              fontSize: 30,
+              color: fg,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTheme.bodyFont,
+              fontSize: 12.5,
+              color: fg,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _wideCard(IconData icon, String label, String value,
-      {bool big = false}) {
+  Widget _wideCard(
+    IconData icon,
+    String label,
+    String value, {
+    bool big = false,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(22)),
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(22),
+      ),
       child: Row(
         children: [
           Icon(icon, color: scheme.primary, size: 24),
@@ -293,18 +356,24 @@ class _WrappedScreenState extends State<WrappedScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontSize: 12.5,
-                        color: scheme.onSurfaceVariant)),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFont,
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(value,
-                    style: TextStyle(
-                        fontFamily: AppTheme.displayFont,
-                        fontWeight: FontWeight.w800,
-                        fontSize: big ? 26 : 17,
-                        color: scheme.onSurface)),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFont,
+                    fontWeight: FontWeight.w800,
+                    fontSize: big ? 26 : 17,
+                    color: scheme.onSurface,
+                  ),
+                ),
               ],
             ),
           ),
@@ -313,14 +382,20 @@ class _WrappedScreenState extends State<WrappedScreen> {
     );
   }
 
-  Widget _hero(String label, String title, String? poster, double? score,
-      {String? subtitle}) {
+  Widget _hero(
+    String label,
+    String title,
+    String? poster,
+    double? score, {
+    String? subtitle,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(22)),
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(22),
+      ),
       child: Row(
         children: [
           Poster(title: title, url: poster, width: 64, radius: 12),
@@ -329,29 +404,38 @@ class _WrappedScreenState extends State<WrappedScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label.toUpperCase(),
-                    style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                        letterSpacing: 0.6,
-                        color: scheme.primary)),
+                Text(
+                  label.toUpperCase(),
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFont,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                    letterSpacing: 0.6,
+                    color: scheme.primary,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontFamily: AppTheme.displayFont,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        height: 1.1,
-                        color: scheme.onSurface)),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFont,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    height: 1.1,
+                    color: scheme.onSurface,
+                  ),
+                ),
                 if (subtitle != null)
-                  Text(subtitle,
-                      style: TextStyle(
-                          fontFamily: AppTheme.bodyFont,
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant)),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontFamily: AppTheme.bodyFont,
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -361,14 +445,19 @@ class _WrappedScreenState extends State<WrappedScreen> {
               width: 46,
               height: 46,
               alignment: Alignment.center,
-              decoration:
-                  BoxDecoration(color: scoreColor(score), shape: BoxShape.circle),
-              child: Text(score.toStringAsFixed(1),
-                  style: TextStyle(
-                      fontFamily: AppTheme.displayFont,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: onScoreColor(score))),
+              decoration: BoxDecoration(
+                color: scoreColor(score),
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                score.toStringAsFixed(1),
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFont,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: onScoreColor(score),
+                ),
+              ),
             ),
           ],
         ],
@@ -380,6 +469,7 @@ class _WrappedScreenState extends State<WrappedScreen> {
 class _YearStats {
   final int movies;
   final int episodes;
+  final int views;
   final int hours;
   final double avgScore;
   final List<MapEntry<String, int>> topGenres;
@@ -393,6 +483,7 @@ class _YearStats {
   _YearStats({
     required this.movies,
     required this.episodes,
+    required this.views,
     required this.hours,
     required this.avgScore,
     required this.topGenres,
@@ -404,88 +495,48 @@ class _YearStats {
     required this.topEmotion,
   });
 
-  int get total => movies + episodes;
-
-  static int _countYear(MovieRepository repo, int year) {
-    var n = 0;
-    for (final m in repo.watched) {
-      for (final v in m.viewings) {
-        if (v.date?.year == year && v.isFull) n++;
-      }
-    }
-    for (final s in repo.series) {
-      for (final e in s.episodes) {
-        for (final v in e.views) {
-          if (v.date?.year == year) n++;
-        }
-      }
-    }
-    return n;
-  }
+  /// Просмотры года (фильмов и серий, пересмотры тоже) — для сравнения с
+  /// прошлым годом.
+  int get total => views;
 
   static _YearStats forYear(MovieRepository repo, int year) {
-    var movies = 0, episodes = 0, minutes = 0;
-    var scoreSum = 0.0, scoreN = 0;
-    final byMonth = List<int>.filled(12, 0);
+    // Счёт, время, месяцы и оценки — по общим правилам
+    // (utils/library_stats): оценка года — поставленная в этом году, серии
+    // без длительности по средней сериала, сериалы в средней оценке.
+    final core = computeStats(
+      repo.movies,
+      repo.series,
+      year: year,
+      book: repo.diaryBook,
+    );
+    final prev = computeStats(repo.movies, repo.series, year: year - 1);
+    final byMonth = core.byMonth;
     final genres = <String, int>{};
-    final emotions = <String, int>{};
+    final legacyEmotions = <String, int>{};
     LibraryMovie? topMovie;
     var topScore = -1.0;
     ({LibrarySeries s, int seen})? topSeries;
 
-    // Брошенные и начатые попытки года: не фильмы года, но их минуты у
-    // экрана в счёт.
-    for (final m in repo.movies) {
-      final rt = m.runtimeMin;
-      final saneRt = (rt != null && rt > 0 && rt <= 600) ? rt : null;
-      for (final v in m.viewings) {
-        final at = v.drop?.atMin ?? v.pause?.atMin;
-        if (at == null || v.date?.year != year) continue;
-        minutes += at.clamp(0, saneRt ?? 600);
-      }
-    }
-
     for (final m in repo.watched) {
-      final rt = m.runtimeMin;
-      final saneRt = (rt != null && rt > 0 && rt <= 600) ? rt : 0;
-      var counted = false;
-      for (final v in m.viewings) {
-        if (v.date?.year != year || !v.isFull) continue;
-        movies++;
-        minutes += saneRt;
-        byMonth[v.date!.month - 1]++;
-        counted = true;
+      if (!m.viewings.any((v) => v.isFull && v.date?.year == year)) continue;
+      for (final g in m.genres) {
+        genres[g] = (genres[g] ?? 0) + 1;
       }
-      if (counted) {
-        for (final g in m.genres) {
-          genres[g] = (genres[g] ?? 0) + 1;
-        }
-        for (final e in m.emotions) {
-          emotions[e.emoji] = (emotions[e.emoji] ?? 0) + 1;
-        }
-        final sc = m.currentScore;
-        if (sc != null) {
-          scoreSum += sc;
-          scoreN++;
-          if (sc > topScore) {
-            topScore = sc;
-            topMovie = m;
-          }
-        }
+      for (final e in m.emotions) {
+        legacyEmotions[e.emoji] = (legacyEmotions[e.emoji] ?? 0) + 1;
+      }
+      final sc = movieScoreInYear(m, year);
+      if (sc != null && sc > topScore) {
+        topScore = sc;
+        topMovie = m;
       }
     }
 
     for (final s in repo.series) {
       var seen = 0;
       for (final e in s.episodes) {
-        final ert = e.runtimeMin;
-        final saneErt = (ert != null && ert > 0 && ert <= 600) ? ert : 0;
         for (final v in e.views) {
-          if (v.date?.year != year) continue;
-          episodes++;
-          seen++;
-          minutes += saneErt;
-          byMonth[v.date!.month - 1]++;
+          if (v.date?.year == year) seen++;
         }
       }
       if (seen > 0 && (topSeries == null || seen > topSeries.seen)) {
@@ -493,6 +544,8 @@ class _YearStats {
       }
     }
 
+    // Эмоция года — из дневника этого года, а без него из эмоций TV Time.
+    final emotions = core.moods.isNotEmpty ? core.moods : legacyEmotions;
     var bm = -1, bmc = 0;
     for (var i = 0; i < 12; i++) {
       if (byMonth[i] > bmc) {
@@ -507,16 +560,17 @@ class _YearStats {
         : (emotions.entries.reduce((a, b) => a.value >= b.value ? a : b).key);
 
     return _YearStats(
-      movies: movies,
-      episodes: episodes,
-      hours: minutes ~/ 60,
-      avgScore: scoreN == 0 ? 0 : scoreSum / scoreN,
+      movies: core.movies,
+      episodes: core.episodes,
+      views: core.views,
+      hours: core.hours,
+      avgScore: core.avgScore ?? 0,
       topGenres: topGenres,
       busiestMonth: bm,
       busiestMonthCount: bmc,
       topMovie: topMovie,
       topSeries: topSeries,
-      prevTotal: _countYear(repo, year - 1),
+      prevTotal: prev.views,
       topEmotion: topEmotion,
     );
   }

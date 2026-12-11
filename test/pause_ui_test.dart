@@ -181,7 +181,7 @@ void main() {
         (tester) async {
       final r = await run(tester, () async {
         expect(find.text('Где остановились?'), findsOneWidget);
-        expect(find.text('Начал'), findsOneWidget);
+        expect(find.text('Начал смотреть'), findsOneWidget);
         expect(find.byType(FilterChip), findsNothing);
         final box = tester.getRect(find.byType(RatingSlider));
         await tester.tapAt(Offset(
@@ -383,7 +383,7 @@ void main() {
         ]),
       ]);
       await _openViewing(tester, repo, 'a');
-      expect(find.text('Начал'), findsOneWidget);
+      expect(find.text('Начал смотреть'), findsOneWidget);
       expect(find.text('14.10.2026 21:40'), findsOneWidget);
       expect(find.text('Досмотрел'), findsOneWidget);
       expect(find.text('15.10.2026 22:10'), findsOneWidget);
@@ -394,7 +394,7 @@ void main() {
         _mercy(viewings: [Viewing(id: 'a', date: _oct15)]),
       ]);
       await _openViewing(tester, repo, 'a');
-      expect(find.text('Начал'), findsOneWidget);
+      expect(find.text('Начал смотреть'), findsOneWidget);
       expect(find.text('В тот же день'), findsOneWidget);
       expect(find.text('Когда'), findsOneWidget);
     });

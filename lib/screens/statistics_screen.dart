@@ -6,8 +6,9 @@ import '../models/library_entry.dart';
 import '../services/app_prefs.dart';
 import '../services/movie_repository.dart';
 import '../theme/app_theme.dart';
+import '../utils/library_stats.dart';
 import '../widgets/diary/diary_parts.dart'
-    show diaryPlaceIcon, diaryPlaceLabel, moodLabel;
+    show PersonAvatar, diaryPeople, diaryPlaceIcon, diaryPlaceLabel, moodLabel;
 import '../utils/format.dart';
 import '../utils/score.dart';
 import '../widgets/fit_text.dart';
@@ -37,8 +38,11 @@ class StatisticsScreen extends StatelessWidget {
           appBar: AppBar(title: FitText(tr('drawer_stats'))),
           body: !s.hasData
               ? Center(
-                  child: Text(tr('stat_empty'),
-                      style: const TextStyle(fontFamily: AppTheme.bodyFont)))
+                  child: Text(
+                    tr('stat_empty'),
+                    style: const TextStyle(fontFamily: AppTheme.bodyFont),
+                  ),
+                )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                   children: [
@@ -55,20 +59,32 @@ class StatisticsScreen extends StatelessWidget {
                     ],
                     if (s.byYear.isNotEmpty) ...[
                       const SizedBox(height: 20),
-                      _card(context, tr('stat_by_year'),
-                          _barChart(context, s.yearLabels, s.yearValues)),
+                      _card(
+                        context,
+                        tr('stat_by_year'),
+                        _barChart(context, s.yearLabels, s.yearValues),
+                      ),
                     ],
                     if (s.byMonth.any((v) => v > 0)) ...[
                       const SizedBox(height: 20),
-                      _card(context, tr('stat_by_month'),
-                          _barChart(context, s.monthLabels, s.byMonth)),
+                      _card(
+                        context,
+                        tr('stat_by_month'),
+                        _barChart(context, s.monthLabels, s.byMonth),
+                      ),
                     ],
                     if (s.byWeekday.any((v) => v > 0)) ...[
                       const SizedBox(height: 20),
-                      _card(context, tr('stat_by_weekday'),
-                          _barChart(context, weekdayShort, s.byWeekday,
-                              colorOf: (context, i) =>
-                                  _weekdayColor(context, i))),
+                      _card(
+                        context,
+                        tr('stat_by_weekday'),
+                        _barChart(
+                          context,
+                          weekdayShort,
+                          s.byWeekday,
+                          colorOf: (context, i) => _weekdayColor(context, i),
+                        ),
+                      ),
                     ],
                     if (s.byDay.isNotEmpty) ...[
                       const SizedBox(height: 20),
@@ -78,8 +94,12 @@ class StatisticsScreen extends StatelessWidget {
                     _card(
                       context,
                       tr('stat_scores'),
-                      _barChart(context, s.scoreLabels, s.scoreDist,
-                          colorOf: (_, i) => scoreColor((i + 1).toDouble())),
+                      _barChart(
+                        context,
+                        s.scoreLabels,
+                        s.scoreDist,
+                        colorOf: (_, i) => scoreColor((i + 1).toDouble()),
+                      ),
                       subtitle: s.avgScore == 0
                           ? null
                           : '${tr('stat_avg')}: ${s.avgScore.toStringAsFixed(1)}',
@@ -88,8 +108,11 @@ class StatisticsScreen extends StatelessWidget {
                     _ratingsByReleaseYearCard(context),
                     if (s.byDecade.isNotEmpty) ...[
                       const SizedBox(height: 20),
-                      _card(context, tr('stat_by_decade'),
-                          _barChart(context, s.decadeLabels, s.decadeValues)),
+                      _card(
+                        context,
+                        tr('stat_by_decade'),
+                        _barChart(context, s.decadeLabels, s.decadeValues),
+                      ),
                     ],
                     if (s.genres.isNotEmpty) ...[
                       const SizedBox(height: 20),
@@ -113,14 +136,20 @@ class StatisticsScreen extends StatelessWidget {
                       _section(context, tr('stat_top')),
                       const SizedBox(height: 10),
                       ...s.topRated.asMap().entries.map(
-                          (e) => _movieRow(context, e.value, rank: e.key + 1)),
+                        (e) => _movieRow(context, e.value, rank: e.key + 1),
+                      ),
                     ],
                     if (s.mostRewatched.isNotEmpty) ...[
                       const SizedBox(height: 24),
                       _section(context, tr('stat_most_rewatched')),
                       const SizedBox(height: 10),
-                      ...s.mostRewatched.map((m) => _movieRow(context, m,
-                          trailing: trf('stat_times_n', {'n': m.viewCount}))),
+                      ...s.mostRewatched.map(
+                        (m) => _movieRow(
+                          context,
+                          m,
+                          trailing: trf('stat_times_n', {'n': m.viewCount}),
+                        ),
+                      ),
                     ],
                     if (s.topSeries.isNotEmpty) ...[
                       const SizedBox(height: 24),
@@ -141,8 +170,8 @@ class StatisticsScreen extends StatelessWidget {
   // ------------------------------ дневник ------------------------------
 
   /// Анализ дневника: настроения, места, самая короткая/длинная заметка.
+  /// Есть записи — блок есть, даже при выключенном значке дневника в ленте.
   Widget _diaryCard(BuildContext context) {
-    if (!AppPrefs.instance.diaryEnabled) return const SizedBox.shrink();
     final repo = MovieRepository.instance;
     final moods = <String, int>{};
     final places = <String, int>{};
@@ -170,7 +199,16 @@ class StatisticsScreen extends StatelessWidget {
         }
       }
     }
-    if (moods.isEmpty && places.isEmpty && notes.isEmpty) {
+    // С кем смотрел: тот же счёт, что у строки «С кем» в окне просмотра.
+    final items = {for (final i in diaryPeople()) i.id: i};
+    final peopleSorted = [
+      for (final e in repo.diaryUsage().people.entries)
+        if (items[e.key] != null) (items[e.key]!, e.value),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    if (moods.isEmpty &&
+        places.isEmpty &&
+        notes.isEmpty &&
+        peopleSorted.isEmpty) {
       return const SizedBox.shrink();
     }
     notes.sort((a, b) => a.$1.length.compareTo(b.$1.length));
@@ -180,40 +218,50 @@ class StatisticsScreen extends StatelessWidget {
     final placeSorted = places.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    Widget subLabel(String text) => Text(text,
-        style: TextStyle(
-            fontFamily: AppTheme.bodyFont,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurfaceVariant));
+    Widget subLabel(String text) => Text(
+      text,
+      style: TextStyle(
+        fontFamily: AppTheme.bodyFont,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurfaceVariant,
+      ),
+    );
 
     Widget noteBlock(String labelKey, (String, String) n) => Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(14)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${tr(labelKey)} · ${n.$2}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 11,
-                      color: scheme.primary)),
-              const SizedBox(height: 4),
-              Text('«${n.$1}»',
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 13,
-                      height: 1.35,
-                      color: scheme.onSurface)),
-            ],
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${tr(labelKey)} · ${n.$2}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTheme.bodyFont,
+              fontSize: 11,
+              color: scheme.primary,
+            ),
           ),
-        );
+          const SizedBox(height: 4),
+          Text(
+            '«${n.$1}»',
+            style: TextStyle(
+              fontFamily: AppTheme.bodyFont,
+              fontSize: 13,
+              height: 1.35,
+              color: scheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.only(top: 20),
@@ -233,16 +281,24 @@ class StatisticsScreen extends StatelessWidget {
                   for (final e in moodSorted)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(14)),
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                       child: Text(
-                          [e.key, moodLabel(e.key), '· ${e.value}']
-                              .where((s) => s.isNotEmpty)
-                              .join(' '),
-                          style: const TextStyle(
-                              fontFamily: AppTheme.bodyFont, fontSize: 14)),
+                        [
+                          e.key,
+                          moodLabel(e.key),
+                          '· ${e.value}',
+                        ].where((s) => s.isNotEmpty).join(' '),
+                        style: const TextStyle(
+                          fontFamily: AppTheme.bodyFont,
+                          fontSize: 14,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -259,15 +315,58 @@ class StatisticsScreen extends StatelessWidget {
                       Icon(_placeIcon(e.key), size: 18, color: scheme.primary),
                       const SizedBox(width: 10),
                       Expanded(
-                          child: Text(_placeLabel(e.key),
-                              style: const TextStyle(
-                                  fontFamily: AppTheme.bodyFont, fontSize: 14))),
-                      Text('${e.value}',
-                          style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                              color: scheme.onSurface)),
+                        child: Text(
+                          _placeLabel(e.key),
+                          style: const TextStyle(
+                            fontFamily: AppTheme.bodyFont,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${e.value}',
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 10),
+            ],
+            if (peopleSorted.isNotEmpty) ...[
+              subLabel(tr('diary_with')),
+              const SizedBox(height: 8),
+              for (final (p, n) in peopleSorted.take(5))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      PersonAvatar(item: p, size: 28),
+                      Expanded(
+                        child: Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.bodyFont,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '$n',
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                          color: scheme.onSurface,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -308,16 +407,18 @@ class StatisticsScreen extends StatelessWidget {
       sum[y] = (sum[y] ?? 0) + sc;
       cnt[y] = (cnt[y] ?? 0) + 1;
     }
-    return _ratingsCard(context,
-        title: tr('stat_ratings_by_year'),
-        sum: sum,
-        cnt: cnt,
-        byDecade: true,
-        bestKey: 'stat_ry_best',
-        worstKey: 'stat_ry_worst',
-        trendUpKey: 'stat_ry_trend_up',
-        trendDownKey: 'stat_ry_trend_down',
-        trendFlatKey: 'stat_ry_trend_flat');
+    return _ratingsCard(
+      context,
+      title: tr('stat_ratings_by_year'),
+      sum: sum,
+      cnt: cnt,
+      byDecade: true,
+      bestKey: 'stat_ry_best',
+      worstKey: 'stat_ry_worst',
+      trendUpKey: 'stat_ry_trend_up',
+      trendDownKey: 'stat_ry_trend_down',
+      trendFlatKey: 'stat_ry_trend_flat',
+    );
   }
 
   /// Средняя ТВОЯ оценка по годам ПРОСМОТРА (когда ставил оценку) — фильмы+серии.
@@ -344,16 +445,18 @@ class StatisticsScreen extends StatelessWidget {
         }
       }
     }
-    return _ratingsCard(context,
-        title: tr('stat_my_ratings_by_year'),
-        sum: sum,
-        cnt: cnt,
-        byDecade: false,
-        bestKey: 'stat_wy_best',
-        worstKey: 'stat_wy_worst',
-        trendUpKey: 'stat_wy_trend_up',
-        trendDownKey: 'stat_wy_trend_down',
-        trendFlatKey: 'stat_wy_trend_flat');
+    return _ratingsCard(
+      context,
+      title: tr('stat_my_ratings_by_year'),
+      sum: sum,
+      cnt: cnt,
+      byDecade: false,
+      bestKey: 'stat_wy_best',
+      worstKey: 'stat_wy_worst',
+      trendUpKey: 'stat_wy_trend_up',
+      trendDownKey: 'stat_wy_trend_down',
+      trendFlatKey: 'stat_wy_trend_flat',
+    );
   }
 
   /// Общий рендер карточки «средняя оценка по годам»: график + вердикт + тренд.
@@ -395,8 +498,8 @@ class StatisticsScreen extends StatelessWidget {
     final trendKey = totalChange > 0.5
         ? trendUpKey
         : totalChange < -0.5
-            ? trendDownKey
-            : trendFlatKey;
+        ? trendDownKey
+        : trendFlatKey;
 
     // Группировка для графика: по десятилетиям (год выхода) или по годам.
     final dSum = <int, double>{}, dCnt = <int, int>{};
@@ -412,20 +515,24 @@ class StatisticsScreen extends StatelessWidget {
         : "'${(d % 100).toString().padLeft(2, '0')}";
 
     Widget verdict(IconData icon, String text, Color c) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: c),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: Text(text,
-                      style: TextStyle(
-                          fontFamily: AppTheme.bodyFont,
-                          fontSize: 13.5,
-                          color: scheme.onSurface))),
-            ],
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: c),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontFamily: AppTheme.bodyFont,
+                fontSize: 13.5,
+                color: scheme.onSurface,
+              ),
+            ),
           ),
-        );
+        ],
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.only(top: 20),
@@ -445,27 +552,36 @@ class StatisticsScreen extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Text((dSum[d]! / dCnt[d]!).toStringAsFixed(1),
-                              style: TextStyle(
-                                  fontFamily: AppTheme.displayFont,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 11.5,
-                                  color: scoreColor(dSum[d]! / dCnt[d]!))),
+                          Text(
+                            (dSum[d]! / dCnt[d]!).toStringAsFixed(1),
+                            style: TextStyle(
+                              fontFamily: AppTheme.displayFont,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11.5,
+                              color: scoreColor(dSum[d]! / dCnt[d]!),
+                            ),
+                          ),
                           const SizedBox(height: 4),
                           Container(
-                            height:
-                                ((dSum[d]! / dCnt[d]!) / 10 * 108).clamp(6, 108),
+                            height: ((dSum[d]! / dCnt[d]!) / 10 * 108).clamp(
+                              6,
+                              108,
+                            ),
                             margin: const EdgeInsets.symmetric(horizontal: 5),
                             decoration: BoxDecoration(
-                                color: scoreColor(dSum[d]! / dCnt[d]!),
-                                borderRadius: BorderRadius.circular(6)),
+                              color: scoreColor(dSum[d]! / dCnt[d]!),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                           ),
                           const SizedBox(height: 6),
-                          Text(barLabel(d),
-                              style: TextStyle(
-                                  fontFamily: AppTheme.bodyFont,
-                                  fontSize: 11,
-                                  color: scheme.onSurfaceVariant)),
+                          Text(
+                            barLabel(d),
+                            style: TextStyle(
+                              fontFamily: AppTheme.bodyFont,
+                              fontSize: 11,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -474,27 +590,33 @@ class StatisticsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             verdict(
-                Icons.emoji_events_rounded,
-                trf(bestKey, {'y': best, 's': avg[best]!.toStringAsFixed(1)}),
-                scoreColor(avg[best]!)),
+              Icons.emoji_events_rounded,
+              trf(bestKey, {'y': best, 's': avg[best]!.toStringAsFixed(1)}),
+              scoreColor(avg[best]!),
+            ),
             verdict(
-                Icons.trending_down_rounded,
-                trf(worstKey, {'y': worst, 's': avg[worst]!.toStringAsFixed(1)}),
-                scoreColor(avg[worst]!)),
+              Icons.trending_down_rounded,
+              trf(worstKey, {'y': worst, 's': avg[worst]!.toStringAsFixed(1)}),
+              scoreColor(avg[worst]!),
+            ),
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(14)),
-              child: Text(tr(trendKey),
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 13.5,
-                      height: 1.35,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface)),
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                tr(trendKey),
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 13.5,
+                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+              ),
             ),
           ],
         ),
@@ -512,7 +634,11 @@ class StatisticsScreen extends StatelessWidget {
         if (f == null) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(top: 20),
-          child: _card(context, tr('fav_char_title'), _favoriteContent(context, f)),
+          child: _card(
+            context,
+            tr('fav_char_title'),
+            _favoriteContent(context, f),
+          ),
         );
       },
     );
@@ -526,17 +652,25 @@ class StatisticsScreen extends StatelessWidget {
           width: 64,
           height: 64,
           decoration: BoxDecoration(
-              shape: BoxShape.circle, color: scheme.surfaceContainerHighest),
+            shape: BoxShape.circle,
+            color: scheme.surfaceContainerHighest,
+          ),
           clipBehavior: Clip.antiAlias,
           child: f.photoUrl != null
               ? CachedNetworkImage(
                   imageUrl: f.photoUrl!,
                   fit: BoxFit.cover,
-                  errorWidget: (c, u, e) => Icon(Icons.person_rounded,
-                      color: scheme.onSurfaceVariant, size: 30),
+                  errorWidget: (c, u, e) => Icon(
+                    Icons.person_rounded,
+                    color: scheme.onSurfaceVariant,
+                    size: 30,
+                  ),
                 )
-              : Icon(Icons.person_rounded,
-                  color: scheme.onSurfaceVariant, size: 30),
+              : Icon(
+                  Icons.person_rounded,
+                  color: scheme.onSurfaceVariant,
+                  size: 30,
+                ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -544,29 +678,38 @@ class StatisticsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(f.character,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontFamily: AppTheme.displayFont,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                      color: scheme.onSurface)),
-              Text(f.actor,
+              Text(
+                f.character,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFont,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  color: scheme.onSurface,
+                ),
+              ),
+              Text(
+                f.actor,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 13,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              if (f.title.isNotEmpty)
+                Text(
+                  trf('fav_char_from', {'title': f.title}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant)),
-              if (f.title.isNotEmpty)
-                Text(trf('fav_char_from', {'title': f.title}),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant)),
+                    fontFamily: AppTheme.bodyFont,
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
         ),
@@ -603,11 +746,15 @@ class StatisticsScreen extends StatelessWidget {
                   return Pressable(
                     scale: 1,
                     haptic: false,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
                         builder: (_) => PersonScreen(
-                            personId: a.id,
-                            personName: a.name,
-                            personPhoto: a.photoUrl))),
+                          personId: a.id,
+                          personName: a.name,
+                          personPhoto: a.photoUrl,
+                        ),
+                      ),
+                    ),
                     child: SizedBox(
                       width: 76,
                       child: Column(
@@ -616,32 +763,40 @@ class StatisticsScreen extends StatelessWidget {
                             width: 68,
                             height: 68,
                             decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: scheme.surfaceContainerHighest),
+                              shape: BoxShape.circle,
+                              color: scheme.surfaceContainerHighest,
+                            ),
                             clipBehavior: Clip.antiAlias,
                             child: a.photoUrl != null
                                 ? CachedNetworkImage(
                                     imageUrl: a.photoUrl!,
                                     fit: BoxFit.cover,
                                     errorWidget: (c, u, e) => Icon(
-                                        Icons.person_rounded,
-                                        color: scheme.onSurfaceVariant,
-                                        size: 30),
+                                      Icons.person_rounded,
+                                      color: scheme.onSurfaceVariant,
+                                      size: 30,
+                                    ),
                                   )
-                                : Icon(Icons.person_rounded,
-                                    color: scheme.onSurfaceVariant, size: 30),
+                                : Icon(
+                                    Icons.person_rounded,
+                                    color: scheme.onSurfaceVariant,
+                                    size: 30,
+                                  ),
                           ),
                           const SizedBox(height: 6),
-                          Text(a.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  fontFamily: AppTheme.bodyFont,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 11.5,
-                                  height: 1.1,
-                                  color: scheme.onSurface)),
+                          Text(
+                            a.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: AppTheme.bodyFont,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11.5,
+                              height: 1.1,
+                              color: scheme.onSurface,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -662,8 +817,9 @@ class StatisticsScreen extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const WrappedScreen())),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const WrappedScreen())),
         child: Ink(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -676,25 +832,34 @@ class StatisticsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(18),
             child: Row(
               children: [
-                Icon(Icons.auto_awesome_rounded,
-                    color: scheme.onPrimary, size: 28),
+                Icon(
+                  Icons.auto_awesome_rounded,
+                  color: scheme.onPrimary,
+                  size: 28,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FitText(trf('wrapped_open', {'year': year}),
-                          maxLines: 2,
-                          style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 18,
-                              color: scheme.onPrimary)),
-                      Text(tr('wrapped_open_sub'),
-                          style: TextStyle(
-                              fontFamily: AppTheme.bodyFont,
-                              fontSize: 12.5,
-                              color: scheme.onPrimary.withValues(alpha: 0.9))),
+                      FitText(
+                        trf('wrapped_open', {'year': year}),
+                        maxLines: 2,
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          color: scheme.onPrimary,
+                        ),
+                      ),
+                      Text(
+                        tr('wrapped_open_sub'),
+                        style: TextStyle(
+                          fontFamily: AppTheme.bodyFont,
+                          fontSize: 12.5,
+                          color: scheme.onPrimary.withValues(alpha: 0.9),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -725,19 +890,25 @@ class StatisticsScreen extends StatelessWidget {
             Positioned(
               right: -10,
               top: -6,
-              child: Icon(Icons.movie_filter_rounded,
-                  size: 96, color: Colors.white.withValues(alpha: 0.14)),
+              child: Icon(
+                Icons.movie_filter_rounded,
+                size: 96,
+                color: Colors.white.withValues(alpha: 0.14),
+              ),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('stat_screen_time'),
-                    style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                        letterSpacing: 2,
-                        color: Colors.white.withValues(alpha: 0.85))),
+                Text(
+                  tr('stat_screen_time'),
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFont,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    letterSpacing: 2,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
                 const SizedBox(height: 6),
                 // Число может быть длинным — ужимаем в одну строку по ширине.
                 FittedBox(
@@ -747,48 +918,59 @@ class StatisticsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Text(_fmtNum(s.hours),
-                          maxLines: 1,
-                          style: const TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 56,
-                              height: 1,
-                              color: Colors.white)),
+                      Text(
+                        _fmtNum(s.hours),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 56,
+                          height: 1,
+                          color: Colors.white,
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      Text(tr('stat_hours_unit'),
-                          style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 22,
-                              color: Colors.white.withValues(alpha: 0.85))),
+                      Text(
+                        tr('stat_hours_unit'),
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 22,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 if (s.hours >= 24) ...[
                   const SizedBox(height: 4),
-                  Text(trf('stat_days_watching', {'n': _fmtNum(s.hours ~/ 24)}),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontFamily: AppTheme.bodyFont,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13.5,
-                          color: Colors.white.withValues(alpha: 0.9))),
+                  Text(
+                    trf('stat_days_watching', {'n': _fmtNum(s.hours ~/ 24)}),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTheme.bodyFont,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 12),
                 Text(
-                    trf('stat_summary_sub', {
-                      'f': _fmtNum(s.watchedMovies),
-                      's': _fmtNum(s.seriesCount),
-                      'e': _fmtNum(s.episodesWatched)
-                    }),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.85))),
+                  trf('stat_summary_sub', {
+                    'f': _fmtNum(s.watchedMovies),
+                    's': _fmtNum(s.seriesCount),
+                    'e': _fmtNum(s.episodesWatched),
+                  }),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFont,
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
               ],
             ),
           ],
@@ -806,12 +988,15 @@ class StatisticsScreen extends StatelessWidget {
       (
         Icons.star_rounded,
         s.avgScore == 0 ? '—' : s.avgScore.toStringAsFixed(1),
-        tr('stat_avg')
+        tr('stat_avg'),
       ),
       (Icons.visibility_rounded, _fmtNum(s.totalViewings), tr('stat_viewings')),
       (Icons.live_tv_rounded, _fmtNum(s.seriesCount), tr('stat_series')),
-      (Icons.playlist_play_rounded, _fmtNum(s.episodesWatched),
-          tr('stat_episodes')),
+      (
+        Icons.playlist_play_rounded,
+        _fmtNum(s.episodesWatched),
+        tr('stat_episodes'),
+      ),
       (Icons.favorite_rounded, _fmtNum(s.favorites), tr('stat_favorites')),
       (Icons.repeat_rounded, _fmtNum(s.rewatches), tr('stat_rewatches')),
       (Icons.heart_broken_rounded, _fmtNum(s.droppedCount), tr('stat_dropped')),
@@ -819,14 +1004,18 @@ class StatisticsScreen extends StatelessWidget {
     ];
     final rows = <Widget>[];
     for (var i = 0; i < tiles.length; i += 2) {
-      rows.add(Row(children: [
-        _tile(context, tiles[i], i),
-        const SizedBox(width: 12),
-        if (i + 1 < tiles.length)
-          _tile(context, tiles[i + 1], i + 1)
-        else
-          const Expanded(child: SizedBox.shrink()),
-      ]));
+      rows.add(
+        Row(
+          children: [
+            _tile(context, tiles[i], i),
+            const SizedBox(width: 12),
+            if (i + 1 < tiles.length)
+              _tile(context, tiles[i + 1], i + 1)
+            else
+              const Expanded(child: SizedBox.shrink()),
+          ],
+        ),
+      );
       if (i + 2 < tiles.length) rows.add(const SizedBox(height: 12));
     }
     return Column(children: rows);
@@ -849,8 +1038,10 @@ class StatisticsScreen extends StatelessWidget {
         delay: Duration(milliseconds: i * 45),
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 15, 16, 13),
-          decoration:
-              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(24)),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(24),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -864,23 +1055,29 @@ class StatisticsScreen extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(t.$2,
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 30,
-                          height: 1,
-                          color: fg)),
+                  child: Text(
+                    t.$2,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 30,
+                      height: 1,
+                      color: fg,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 3),
-              FitText(t.$3,
-                  minScale: 0.8,
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 12,
-                      color: fg.withValues(alpha: 0.85))),
+              FitText(
+                t.$3,
+                minScale: 0.8,
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 12,
+                  color: fg.withValues(alpha: 0.85),
+                ),
+              ),
             ],
           ),
         ),
@@ -918,7 +1115,9 @@ class StatisticsScreen extends StatelessWidget {
           height: 40,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.15), shape: BoxShape.circle),
+            color: accent.withValues(alpha: 0.15),
+            shape: BoxShape.circle,
+          ),
           child: Icon(r.icon, size: 20, color: accent),
         ),
         const SizedBox(width: 14),
@@ -927,23 +1126,29 @@ class StatisticsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(r.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 12.5,
-                      color: scheme.onSurfaceVariant)),
+              Text(
+                r.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 1),
-              Text(r.value,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontFamily: AppTheme.displayFont,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      height: 1.15,
-                      color: scheme.onSurface)),
+              Text(
+                r.value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFont,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  height: 1.15,
+                  color: scheme.onSurface,
+                ),
+              ),
             ],
           ),
         ),
@@ -990,19 +1195,25 @@ class StatisticsScreen extends StatelessWidget {
             children: [
               _legendDot(scheme.primary),
               const SizedBox(width: 6),
-              Text('${tr('filter_movies')} · ${s.moviesForSplit}',
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 12.5,
-                      color: scheme.onSurfaceVariant)),
+              Text(
+                '${tr('filter_movies')} · ${s.moviesForSplit}',
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               const Spacer(),
               _legendDot(scheme.tertiary),
               const SizedBox(width: 6),
-              Text('${tr('filter_series')} · ${s.episodesWatched}',
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 12.5,
-                      color: scheme.onSurfaceVariant)),
+              Text(
+                '${tr('filter_series')} · ${s.episodesWatched}',
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ],
@@ -1011,9 +1222,10 @@ class StatisticsScreen extends StatelessWidget {
   }
 
   Widget _legendDot(Color c) => Container(
-      width: 12,
-      height: 12,
-      decoration: BoxDecoration(color: c, shape: BoxShape.circle));
+    width: 12,
+    height: 12,
+    decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+  );
 
   // -------------------------- сравнение с КП --------------------------
 
@@ -1027,8 +1239,8 @@ class StatisticsScreen extends StatelessWidget {
     final text = up
         ? trf('stat_vs_kp_higher', {'d': d.abs().toStringAsFixed(1)})
         : (down
-            ? trf('stat_vs_kp_lower', {'d': d.abs().toStringAsFixed(1)})
-            : tr('stat_vs_kp_same'));
+              ? trf('stat_vs_kp_lower', {'d': d.abs().toStringAsFixed(1)})
+              : tr('stat_vs_kp_same'));
     return _card(
       context,
       tr('stat_vs_kp'),
@@ -1039,34 +1251,43 @@ class StatisticsScreen extends StatelessWidget {
             height: 54,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.15), shape: BoxShape.circle),
+              color: accent.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
             child: Icon(
-                up
-                    ? Icons.trending_up_rounded
-                    : (down
+              up
+                  ? Icons.trending_up_rounded
+                  : (down
                         ? Icons.trending_down_rounded
                         : Icons.drag_handle_rounded),
-                color: accent,
-                size: 28),
+              color: accent,
+              size: 28,
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(text,
-                    style: TextStyle(
-                        fontFamily: AppTheme.displayFont,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        height: 1.15,
-                        color: accent)),
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFont,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    height: 1.15,
+                    color: accent,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(trf('stat_vs_kp_sub', {'n': s.kpCount}),
-                    style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontSize: 12.5,
-                        color: scheme.onSurfaceVariant)),
+                Text(
+                  trf('stat_vs_kp_sub', {'n': s.kpCount}),
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFont,
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1092,34 +1313,45 @@ class StatisticsScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(20)),
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(20),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(e.key.split('|').first,
-                      style: const TextStyle(fontSize: 16)),
+                  Text(
+                    e.key.split('|').first,
+                    style: const TextStyle(fontSize: 16),
+                  ),
                   const SizedBox(width: 6),
                   Text(
-                      e.key.contains('|') ? e.key.split('|')[1] : '',
-                      style: TextStyle(
-                          fontFamily: AppTheme.bodyFont,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: scheme.onSecondaryContainer)),
+                    e.key.contains('|') ? e.key.split('|')[1] : '',
+                    style: TextStyle(
+                      fontFamily: AppTheme.bodyFont,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
                   const SizedBox(width: 6),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1,
+                    ),
                     decoration: BoxDecoration(
-                        color: scheme.secondary,
-                        borderRadius: BorderRadius.circular(12)),
-                    child: Text('${e.value}',
-                        style: TextStyle(
-                            fontFamily: AppTheme.displayFont,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                            color: scheme.onSecondary)),
+                      color: scheme.secondary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${e.value}',
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFont,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: scheme.onSecondary,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1131,8 +1363,12 @@ class StatisticsScreen extends StatelessWidget {
 
   // --------------------------- строки топов ---------------------------
 
-  Widget _movieRow(BuildContext context, LibraryMovie m,
-      {int? rank, String? trailing}) {
+  Widget _movieRow(
+    BuildContext context,
+    LibraryMovie m, {
+    int? rank,
+    String? trailing,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final sc = m.currentScore;
     return Padding(
@@ -1150,14 +1386,16 @@ class StatisticsScreen extends StatelessWidget {
                 if (rank != null) ...[
                   SizedBox(
                     width: 24,
-                    child: Text('$rank',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontFamily: AppTheme.displayFont,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            color: scheme.onSurfaceVariant
-                                .withValues(alpha: 0.7))),
+                    child: Text(
+                      '$rank',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFont,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 4),
                 ],
@@ -1168,37 +1406,49 @@ class StatisticsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(m.displayTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                              color: scheme.onSurface)),
+                      Text(
+                        m.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: scheme.onSurface,
+                        ),
+                      ),
                       if (m.year != null)
-                        Text('${m.year}',
-                            style: TextStyle(
-                                fontFamily: AppTheme.bodyFont,
-                                fontSize: 12,
-                                color: scheme.onSurfaceVariant)),
+                        Text(
+                          '${m.year}',
+                          style: TextStyle(
+                            fontFamily: AppTheme.bodyFont,
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 if (trailing != null)
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                        color: scheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(16)),
-                    child: Text(trailing,
-                        style: TextStyle(
-                            fontFamily: AppTheme.displayFont,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                            color: scheme.onTertiaryContainer)),
+                      color: scheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      trailing,
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFont,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: scheme.onTertiaryContainer,
+                      ),
+                    ),
                   )
                 else if (sc != null)
                   _scorePill(sc),
@@ -1220,53 +1470,71 @@ class StatisticsScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => SeriesScreen(series: s))),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => SeriesScreen(series: s))),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
               children: [
                 Stack(
                   children: [
-                    Poster(title: s.displayTitle, url: s.displayPoster, width: 44),
+                    Poster(
+                      title: s.displayTitle,
+                      url: s.displayPoster,
+                      width: 44,
+                    ),
                     Positioned(
                       left: 3,
                       top: 3,
                       child: Container(
                         padding: const EdgeInsets.all(2.5),
                         decoration: BoxDecoration(
-                            color: scheme.tertiary,
-                            borderRadius: BorderRadius.circular(7)),
-                        child: Icon(Icons.live_tv_rounded,
-                            size: 11, color: scheme.onTertiary),
+                          color: scheme.tertiary,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Icon(
+                          Icons.live_tv_rounded,
+                          size: 11,
+                          color: scheme.onTertiary,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(s.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                          color: scheme.onSurface)),
+                  child: Text(
+                    s.displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: scheme.onSurface,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
-                      color: scheme.tertiaryContainer,
-                      borderRadius: BorderRadius.circular(16)),
-                  child: Text(trf('stat_eps_n', {'n': x.seen}),
-                      style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                          color: scheme.onTertiaryContainer)),
+                    color: scheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    trf('stat_eps_n', {'n': x.seen}),
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: scheme.onTertiaryContainer,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1280,19 +1548,24 @@ class StatisticsScreen extends StatelessWidget {
     final c = scoreColor(score);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration:
-          BoxDecoration(color: c, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: c,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.star_rounded, size: 15, color: onScoreColor(score)),
           const SizedBox(width: 3),
-          Text(score.toStringAsFixed(1),
-              style: TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                  color: onScoreColor(score))),
+          Text(
+            score.toStringAsFixed(1),
+            style: TextStyle(
+              fontFamily: AppTheme.displayFont,
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: onScoreColor(score),
+            ),
+          ),
         ],
       ),
     );
@@ -1302,8 +1575,12 @@ class StatisticsScreen extends StatelessWidget {
 
   /// Столбчатая диаграмма: подписи снизу, значения сверху, плавный рост.
   /// Если столбцов много (>12) — горизонтальная прокрутка фиксированной ширины.
-  Widget _barChart(BuildContext context, List<String> labels, List<int> values,
-      {Color Function(BuildContext, int)? colorOf}) {
+  Widget _barChart(
+    BuildContext context,
+    List<String> labels,
+    List<int> values, {
+    Color Function(BuildContext, int)? colorOf,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final maxV = values.fold(0, (a, b) => a > b ? a : b);
     final n = values.length;
@@ -1313,12 +1590,15 @@ class StatisticsScreen extends StatelessWidget {
       return Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Text(values[i] == 0 ? '' : '${values[i]}',
-              style: TextStyle(
-                  fontFamily: AppTheme.bodyFont,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurfaceVariant)),
+          Text(
+            values[i] == 0 ? '' : '${values[i]}',
+            style: TextStyle(
+              fontFamily: AppTheme.bodyFont,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: 4),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: frac),
@@ -1333,23 +1613,29 @@ class StatisticsScreen extends StatelessWidget {
                   end: Alignment.topCenter,
                   colors: [
                     (colorOf?.call(context, i) ?? scheme.primary),
-                    (colorOf?.call(context, i) ?? scheme.primary)
-                        .withValues(alpha: 0.7),
+                    (colorOf?.call(context, i) ?? scheme.primary).withValues(
+                      alpha: 0.7,
+                    ),
                   ],
                 ),
                 borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(7), bottom: Radius.circular(3)),
+                  top: Radius.circular(7),
+                  bottom: Radius.circular(3),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 6),
-          Text(labels[i],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontFamily: AppTheme.bodyFont,
-                  fontSize: 11,
-                  color: scheme.onSurfaceVariant)),
+          Text(
+            labels[i],
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTheme.bodyFont,
+              fontSize: 11,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
         ],
       );
     }
@@ -1393,14 +1679,17 @@ class StatisticsScreen extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 104,
-                  child: Text(capitalize(shown[i].key),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontFamily: AppTheme.bodyFont,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: scheme.onSurface)),
+                  child: Text(
+                    capitalize(shown[i].key),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTheme.bodyFont,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: scheme.onSurface,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1418,10 +1707,12 @@ class StatisticsScreen extends StatelessWidget {
                           widthFactor: v.clamp(0.02, 1.0),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(colors: [
-                                scheme.primary.withValues(alpha: 0.75),
-                                scheme.primary,
-                              ]),
+                              gradient: LinearGradient(
+                                colors: [
+                                  scheme.primary.withValues(alpha: 0.75),
+                                  scheme.primary,
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -1432,13 +1723,16 @@ class StatisticsScreen extends StatelessWidget {
                 const SizedBox(width: 8),
                 SizedBox(
                   width: 40,
-                  child: Text('${shown[i].value}',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                          color: scheme.primary)),
+                  child: Text(
+                    '${shown[i].value}',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: scheme.primary,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1467,17 +1761,22 @@ class StatisticsScreen extends StatelessWidget {
       if (c <= 0) return scheme.surfaceContainerHighest;
       final t = (c / maxC).clamp(0.0, 1.0);
       return Color.lerp(
-          scheme.primary.withValues(alpha: 0.3), scheme.primary, t)!;
+        scheme.primary.withValues(alpha: 0.3),
+        scheme.primary,
+        t,
+      )!;
     }
 
     const size = 15.0;
     Widget box(Color c) => Container(
-          width: size,
-          height: size,
-          margin: const EdgeInsets.only(bottom: 3),
-          decoration: BoxDecoration(
-              color: c, borderRadius: BorderRadius.circular(3)),
-        );
+      width: size,
+      height: size,
+      margin: const EdgeInsets.only(bottom: 3),
+      decoration: BoxDecoration(
+        color: c,
+        borderRadius: BorderRadius.circular(3),
+      ),
+    );
 
     final columns = <Widget>[];
     for (var w = 0; w < numWeeks; w++) {
@@ -1492,10 +1791,12 @@ class StatisticsScreen extends StatelessWidget {
           cells.add(box(cell(s.byDay[key] ?? 0)));
         }
       }
-      columns.add(Padding(
-        padding: const EdgeInsets.only(right: 3),
-        child: Column(children: cells),
-      ));
+      columns.add(
+        Padding(
+          padding: const EdgeInsets.only(right: 3),
+          child: Column(children: cells),
+        ),
+      );
     }
 
     return _card(
@@ -1514,11 +1815,14 @@ class StatisticsScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text(tr('stat_less'),
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 11.5,
-                      color: scheme.onSurfaceVariant)),
+              Text(
+                tr('stat_less'),
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(width: 6),
               for (final f in const [0.0, 0.3, 0.55, 0.8, 1.0])
                 Padding(
@@ -1529,18 +1833,24 @@ class StatisticsScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: f == 0
                           ? scheme.surfaceContainerHighest
-                          : Color.lerp(scheme.primary.withValues(alpha: 0.3),
-                              scheme.primary, f),
+                          : Color.lerp(
+                              scheme.primary.withValues(alpha: 0.3),
+                              scheme.primary,
+                              f,
+                            ),
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
                 ),
               const SizedBox(width: 3),
-              Text(tr('stat_more'),
-                  style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 11.5,
-                      color: scheme.onSurfaceVariant)),
+              Text(
+                tr('stat_more'),
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ],
@@ -1548,35 +1858,46 @@ class StatisticsScreen extends StatelessWidget {
     );
   }
 
-  Widget _card(BuildContext context, String title, Widget child,
-      {String? subtitle}) {
+  Widget _card(
+    BuildContext context,
+    String title,
+    Widget child, {
+    String? subtitle,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return Reveal(
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
         decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(24)),
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(24),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Text(title,
-                      style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15.5,
-                          color: scheme.onSurface)),
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15.5,
+                      color: scheme.onSurface,
+                    ),
+                  ),
                 ),
                 if (subtitle != null)
-                  Text(subtitle,
-                      style: TextStyle(
-                          fontFamily: AppTheme.bodyFont,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12.5,
-                          color: scheme.primary)),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontFamily: AppTheme.bodyFont,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                      color: scheme.primary,
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
@@ -1588,14 +1909,17 @@ class StatisticsScreen extends StatelessWidget {
   }
 
   Widget _section(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: Text(title,
-            style: TextStyle(
-                fontFamily: AppTheme.displayFont,
-                fontWeight: FontWeight.w800,
-                fontSize: 19,
-                color: Theme.of(context).colorScheme.onSurface)),
-      );
+    padding: const EdgeInsets.only(left: 4),
+    child: Text(
+      title,
+      style: TextStyle(
+        fontFamily: AppTheme.displayFont,
+        fontWeight: FontWeight.w800,
+        fontSize: 19,
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
+    ),
+  );
 }
 
 /// Число с разделителями тысяч (узкий пробел): 71588 → «71 588».
@@ -1682,8 +2006,7 @@ class _Stats {
 
   // Метки/значения для графиков.
   List<int> get _sortedYears => byYear.keys.toList()..sort();
-  List<String> get yearLabels =>
-      [for (final y in _sortedYears) '$y'];
+  List<String> get yearLabels => [for (final y in _sortedYears) '$y'];
   List<int> get yearValues => [for (final y in _sortedYears) byYear[y]!];
 
   List<String> get monthLabels => [for (var m = 1; m <= 12; m++) monthShort(m)];
@@ -1691,70 +2014,35 @@ class _Stats {
   List<String> get scoreLabels => [for (var i = 1; i <= 10; i++) '$i'];
 
   List<int> get _sortedDecades => byDecade.keys.toList()..sort();
-  List<String> get decadeLabels => [for (final d in _sortedDecades) "'${d % 100}"];
+  List<String> get decadeLabels => [
+    for (final d in _sortedDecades) "'${d % 100}",
+  ];
   List<int> get decadeValues => [for (final d in _sortedDecades) byDecade[d]!];
 
   static _Stats compute(MovieRepository repo) {
     final watched = repo.watched;
     final allSeries = repo.series.where((s) => s.episodes.isNotEmpty).toList();
 
-    var totalViewings = 0;
-    var minutes = 0;
-    var rewatches = 0;
-    final byYear = <int, int>{};
-    final byMonth = List<int>.filled(12, 0);
-    final byWeekday = List<int>.filled(7, 0);
-    final scoreDist = List<int>.filled(10, 0);
+    // Счёт, время, даты и оценки — по общим правилам (utils/library_stats):
+    // пересмотры серий в датах, серии без длительности по средней сериала,
+    // сериалы в средней оценке. Здесь остаются только срезы экрана.
+    final core = computeStats(repo.movies, allSeries, book: repo.diaryBook);
+
     final byDecade = <int, int>{};
     final emotions = <String, int>{};
     final genres = <String, int>{};
-    final byDay = <String, int>{}; // самый активный день + тепловая карта
-    var scoreSum = 0.0, scoreN = 0;
-    var kpSum = 0.0, kpN = 0;
+    final byDay = core.byDay;
+    final firstMark = core.firstMark;
     var runtimeSum = 0, runtimeN = 0;
-    DateTime? firstMark;
     LibraryMovie? longest;
 
-    void bumpDate(DateTime d) {
-      byYear[d.year] = (byYear[d.year] ?? 0) + 1;
-      byMonth[d.month - 1]++;
-      byWeekday[d.weekday - 1]++;
-      final key = '${d.year}-${d.month}-${d.day}';
-      byDay[key] = (byDay[key] ?? 0) + 1;
-      if (firstMark == null || d.isBefore(firstMark!)) firstMark = d;
-    }
-
-    // Импорт TV Time иногда кладёт мусорную длительность (млн «минут») —
-    // учитываем только вменяемую (1..600 мин ≈ до 10 ч), иначе итоги врут.
-    int? sane(int? rt) => (rt != null && rt > 0 && rt <= 600) ? rt : null;
-
     for (final m in watched) {
-      // Брошенные попытки не просмотры и не пересмотры, но их минуты у
-      // экрана идут во время.
-      rewatches += m.rewatchCount;
-      final saneRt = sane(m.runtimeMin);
-      minutes += m.screenMinutes(saneRt);
-      for (final v in m.viewings) {
-        if (!v.isFull) continue;
-        totalViewings++;
-        if (v.date != null) bumpDate(v.date!);
-      }
-      if (m.viewings.isEmpty) totalViewings++; // отмечен без даты просмотра
+      final saneRt = saneRuntime(m.runtimeMin);
       if (saneRt != null) {
         runtimeSum += saneRt;
         runtimeN++;
         if (longest == null || saneRt > (longest.runtimeMin ?? 0)) {
           longest = m;
-        }
-      }
-      final sc = m.currentScore;
-      if (sc != null) {
-        scoreSum += sc;
-        scoreN++;
-        scoreDist[(sc.round()).clamp(1, 10) - 1]++;
-        if (m.kpRating != null && m.kpRating! > 0) {
-          kpSum += sc - m.kpRating!;
-          kpN++;
         }
       }
       if (m.year != null && m.year! > 1000) {
@@ -1770,105 +2058,111 @@ class _Stats {
       }
     }
 
-    // Брошенные и начатые фильмы: в счёт просмотренного не идут, время до
-    // места, где бросили или остановились, — идёт.
-    for (final m in [...repo.droppedMovies, ...repo.startedMovies]) {
-      minutes += m.screenMinutes(sane(m.runtimeMin));
-    }
-
-    // Сериалы: время + активность по датам просмотра серий.
-    var episodesWatched = 0;
-    for (final s in allSeries) {
-      for (final e in s.episodes) {
-        episodesWatched++;
-        // Повторные просмотры серий тоже идут в счётчик «Повторы» (раньше туда
-        // попадали только фильмы). rewatchCount = число пересмотров сверх первого.
-        rewatches += e.rewatchCount.clamp(0, 100);
-        final ert = e.runtimeMin;
-        if (ert != null && ert > 0 && ert <= 600) {
-          minutes += ert * e.watchCount.clamp(1, 100);
-        }
-        if (e.watchedAt != null) bumpDate(e.watchedAt!);
-      }
-    }
-
     final topRated = watched.where((m) => m.currentScore != null).toList()
       ..sort((a, b) => b.currentScore!.compareTo(a.currentScore!));
     final mostRewatched = watched.where((m) => m.viewCount > 1).toList()
       ..sort((a, b) => b.viewCount.compareTo(a.viewCount));
-    final topSeries = [
-      for (final s in allSeries) (s: s, seen: s.episodesSeen)
-    ]..sort((a, b) => b.seen.compareTo(a.seen));
+    final topSeries = [for (final s in allSeries) (s: s, seen: s.episodesSeen)]
+      ..sort((a, b) => b.seen.compareTo(a.seen));
 
     // ----- рекорды -----
     final records = <_Record>[];
     if (byDay.isNotEmpty) {
       final best = byDay.entries.reduce((a, b) => a.value >= b.value ? a : b);
       final parts = best.key.split('-').map(int.parse).toList();
-      records.add(_Record(
+      records.add(
+        _Record(
           Icons.local_fire_department_rounded,
           tr('stat_most_active_day'),
           '${numericDate(DateTime(parts[0], parts[1], parts[2]))} · ${best.value}',
-          color: const Color(0xFFE8833A)));
+          color: const Color(0xFFE8833A),
+        ),
+      );
     }
     if (firstMark != null) {
-      records.add(_Record(Icons.flag_rounded, tr('stat_first_mark'),
-          numericDate(firstMark!)));
-      final days = DateTime.now().difference(firstMark!).inDays + 1;
-      records.add(_Record(
-          Icons.calendar_month_rounded, tr('stat_days_tracked'), '$days'));
+      records.add(
+        _Record(
+          Icons.flag_rounded,
+          tr('stat_first_mark'),
+          numericDate(firstMark),
+        ),
+      );
+      final days = DateTime.now().difference(firstMark).inDays + 1;
+      records.add(
+        _Record(Icons.calendar_month_rounded, tr('stat_days_tracked'), '$days'),
+      );
     }
     if (runtimeN > 0) {
-      records.add(_Record(Icons.timelapse_rounded, tr('stat_avg_runtime'),
-          humanDuration(Duration(minutes: runtimeSum ~/ runtimeN))));
+      records.add(
+        _Record(
+          Icons.timelapse_rounded,
+          tr('stat_avg_runtime'),
+          humanDuration(Duration(minutes: runtimeSum ~/ runtimeN)),
+        ),
+      );
     }
     if (longest != null) {
-      records.add(_Record(
+      records.add(
+        _Record(
           Icons.straighten_rounded,
           tr('stat_longest'),
-          '${longest.displayTitle} · ${humanDuration(Duration(minutes: longest.runtimeMin!))}'));
+          '${longest.displayTitle} · ${humanDuration(Duration(minutes: longest.runtimeMin!))}',
+        ),
+      );
     }
     if (genres.isNotEmpty) {
       final top = genres.entries.reduce((a, b) => a.value >= b.value ? a : b);
-      records.add(_Record(Icons.theaters_rounded, tr('stat_fav_genre'),
-          '${capitalize(top.key)} · ${top.value}'));
+      records.add(
+        _Record(
+          Icons.theaters_rounded,
+          tr('stat_fav_genre'),
+          '${capitalize(top.key)} · ${top.value}',
+        ),
+      );
     }
     if (topRated.isNotEmpty) {
       final hi = topRated.first;
-      records.add(_Record(
+      records.add(
+        _Record(
           Icons.emoji_events_rounded,
           tr('stat_highest'),
           '${hi.currentScore!.toStringAsFixed(1)} · ${hi.displayTitle}',
-          color: scoreColor(hi.currentScore!)));
+          color: scoreColor(hi.currentScore!),
+        ),
+      );
       final lo = topRated.last;
       if (topRated.length > 1) {
-        records.add(_Record(
+        records.add(
+          _Record(
             Icons.thumb_down_rounded,
             tr('stat_lowest'),
             '${lo.currentScore!.toStringAsFixed(1)} · ${lo.displayTitle}',
-            color: scoreColor(lo.currentScore!)));
+            color: scoreColor(lo.currentScore!),
+          ),
+        );
       }
     }
 
     return _Stats(
-      watchedMovies: watched.length,
-      totalViewings: totalViewings,
-      hours: minutes ~/ 60,
-      avgScore: scoreN == 0 ? 0 : scoreSum / scoreN,
+      watchedMovies: core.movies,
+      // Все просмотры: фильмов и серий, пересмотры тоже.
+      totalViewings: core.views,
+      hours: core.hours,
+      avgScore: core.avgScore ?? 0,
       seriesCount: repo.seriesCount,
-      episodesWatched: episodesWatched,
+      episodesWatched: core.episodes,
       favorites: repo.favorites.length,
-      rewatches: rewatches,
+      rewatches: core.rewatches,
       droppedCount: repo.droppedMovies.length + repo.droppedSeries.length,
       watchlistCount: repo.watchlist.length,
       moviesForSplit: watched.length,
-      byYear: byYear,
-      byMonth: byMonth,
-      byWeekday: byWeekday,
-      scoreDist: scoreDist,
+      byYear: core.byYear,
+      byMonth: core.byMonth,
+      byWeekday: core.byWeekday,
+      scoreDist: core.scoreDist,
       byDecade: byDecade,
-      kpDelta: kpN == 0 ? 0 : kpSum / kpN,
-      kpCount: kpN,
+      kpDelta: core.kpDelta ?? 0,
+      kpCount: core.kpCount,
       topRated: topRated.take(10).toList(),
       mostRewatched: mostRewatched.take(5).toList(),
       topSeries: topSeries.take(5).toList(),
