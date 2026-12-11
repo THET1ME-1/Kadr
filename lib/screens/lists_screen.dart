@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n/strings.dart';
 import '../models/library_entry.dart';
@@ -6,637 +7,658 @@ import '../models/social.dart';
 import '../services/movie_repository.dart';
 import '../services/social/social_api.dart';
 import '../services/social/social_controller.dart';
+import '../services/store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/empty_state.dart';
 import '../widgets/fit_text.dart';
-import '../widgets/poster.dart';
-import '../widgets/reveal.dart';
-import 'delete_helpers.dart';
-import 'movie_sheet.dart';
-import 'series_screen.dart';
+import '../widgets/undo_snack.dart';
+import 'lists/list_detail_screen.dart';
+import 'lists/list_edit_screen.dart';
+import 'lists/list_items.dart';
 import 'social/shared_list_screen.dart';
 
-/// Экран «Списки»: избранное, «Буду смотреть», «Просмотрено» + свои списки
-/// (импортированные из TV Time). Тап → содержимое списка.
-class ListsScreen extends StatelessWidget {
+/// Системный список: подпись, значок и позиции.
+class _System {
+  final String title;
+  final IconData icon;
+  final List<String> Function() refs;
+  const _System(this.title, this.icon, this.refs);
+}
+
+enum _ListsSort { recent, title, size }
+
+/// Экран «Списки»: системные каруселью сверху, свои и совместные сеткой
+/// карточек с обложкой из постеров и полосой «сколько посмотрено».
+class ListsScreen extends StatefulWidget {
   const ListsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final repo = MovieRepository.instance;
-    return ListenableBuilder(
-      listenable: repo,
-      builder: (context, _) {
-        final special = <_ListData>[
-          _ListData(tr('act_favorite'), Icons.favorite_rounded, repo.favorites,
-              series: repo.favoriteSeries),
-          _ListData(tr('nav_watchlist'), Icons.bookmark_rounded, repo.watchlist,
-              series: repo.watchlistSeries),
-          _ListData(tr('watched_movies'), Icons.movie_rounded, repo.watched),
-          _ListData(tr('watched_series'), Icons.live_tv_rounded, const [],
-              series: repo.watchedSeries),
-        ];
-        final custom = [
-          for (final l in repo.lists)
-            _ListData(
-              l.name,
-              Icons.list_alt_rounded,
-              l.movieUuids
-                  .map(repo.byUuid)
-                  .whereType<LibraryMovie>()
-                  .toList(),
-              deletable: true,
-            ),
-        ];
-        return Scaffold(
-          appBar: AppBar(title: FitText(tr('drawer_lists'))),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _createSheet(context, repo),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(tr('create_list')),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-            children: [
-              for (var i = 0; i < special.length; i++)
-                Reveal(
-                    delay: Duration(milliseconds: i * 50),
-                    child: _listCard(context, special[i])),
-              const _SharedListsSection(),
-              if (custom.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                  child: Text(tr('my_lists'),
-                      style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: Theme.of(context).colorScheme.onSurface)),
-                ),
-                for (var i = 0; i < custom.length; i++)
-                  Reveal(
-                    delay: Duration(milliseconds: i * 50),
-                    child: Dismissible(
-                      key: ValueKey('list-${custom[i].name}'),
-                      direction: DismissDirection.endToStart,
-                      onDismissed: (_) => repo.deleteList(custom[i].name),
-                      background: Container(
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: 28, bottom: 12),
-                        decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.errorContainer,
-                            borderRadius: BorderRadius.circular(24)),
-                        child: Icon(Icons.delete_rounded,
-                            color:
-                                Theme.of(context).colorScheme.onErrorContainer),
-                      ),
-                      child: _listCard(context, custom[i]),
-                    ),
-                  ),
-                const SizedBox(height: 80),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _listCard(BuildContext context, _ListData data) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => _ListDetail(
-                  title: data.name,
-                  movies: data.movies,
-                  series: data.series))),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                _collage(data),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(data.icon, size: 18, color: scheme.primary),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(data.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontFamily: AppTheme.displayFont,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 17,
-                                    color: scheme.onSurface)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(_countLabel(data),
-                          style: TextStyle(
-                              fontFamily: AppTheme.bodyFont,
-                              fontSize: 13,
-                              color: scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded,
-                    color: scheme.onSurfaceVariant),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _createSheet(BuildContext context, MovieRepository repo) {
-    final ctl = TextEditingController();
-    final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: scheme.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 14,
-            bottom: 20 + MediaQuery.of(sheetCtx).viewInsets.bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2))),
-            ),
-            const SizedBox(height: 16),
-            Text(tr('create_list'),
-                style: TextStyle(
-                    fontFamily: AppTheme.displayFont,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    color: scheme.onSurface)),
-            const SizedBox(height: 14),
-            TextField(
-              controller: ctl,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(hintText: tr('list_name')),
-              onSubmitted: (v) {
-                repo.createList(v);
-                Navigator.pop(sheetCtx);
-              },
-            ),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: () {
-                  repo.createList(ctl.text);
-                  Navigator.pop(sheetCtx);
-                },
-                child: Text(tr('create')),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _countLabel(_ListData data) {
-    final parts = <String>[
-      if (data.movies.isNotEmpty) trf('movies_count', {'n': data.movies.length}),
-      if (data.series.isNotEmpty) trf('series_count', {'n': data.series.length}),
-    ];
-    return parts.isEmpty ? trf('movies_count', {'n': 0}) : parts.join(' · ');
-  }
-
-  Widget _collage(_ListData data) {
-    final items = <({String title, String? url})>[
-      for (final m in data.movies) (title: m.displayTitle, url: m.displayPoster),
-      for (final s in data.series) (title: s.displayTitle, url: s.displayPoster),
-    ];
-    final shown = items.take(3).toList();
-    if (shown.isEmpty) {
-      return const SizedBox(width: 56, height: 56);
-    }
-    return SizedBox(
-      width: 56,
-      height: 78,
-      child: Stack(
-        children: [
-          for (var i = shown.length - 1; i >= 0; i--)
-            Positioned(
-              left: i * 10.0,
-              child: Poster(
-                  title: shown[i].title,
-                  url: shown[i].url,
-                  width: 40,
-                  radius: 8),
-            ),
-        ],
-      ),
-    );
-  }
+  State<ListsScreen> createState() => _ListsScreenState();
 }
 
-/// Секция «Совместные списки» на экране «Списки»: списки, которые редактируют
-/// несколько друзей. Живёт на бэкенде соц-слоя; показывается только если вошёл.
-class _SharedListsSection extends StatefulWidget {
-  const _SharedListsSection();
-
-  @override
-  State<_SharedListsSection> createState() => _SharedListsSectionState();
-}
-
-class _SharedListsSectionState extends State<_SharedListsSection> {
-  List<SharedListSummary> _lists = const [];
-  bool _loaded = false;
+class _ListsScreenState extends State<ListsScreen> {
+  final _repo = MovieRepository.instance;
+  final _query = TextEditingController();
+  var _searching = false;
+  var _sort = _ListsSort.recent;
+  List<SharedListSummary> _shared = const [];
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _query.addListener(() => setState(() {}));
+    Store.instance.getString('listsSort').then((v) {
+      final s = _ListsSort.values.where((e) => e.name == v).firstOrNull;
+      if (s != null && mounted) setState(() => _sort = s);
+    });
+    _loadShared();
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadShared() async {
     final t = SocialController.instance.token;
-    if (t == null) {
-      setState(() => _loaded = true);
-      return;
-    }
+    if (t == null) return;
     try {
       final lists = await SocialApi.instance.sharedLists(t);
-      if (mounted) {
-        setState(() {
-          _lists = lists;
-          _loaded = true;
-        });
-      }
+      if (mounted) setState(() => _shared = lists);
     } catch (_) {
-      if (mounted) setState(() => _loaded = true);
+      // Нет сети — совместные просто не показываем, свои на месте.
     }
+  }
+
+  List<_System> get _systems => [
+    _System(
+      tr('nav_watchlist'),
+      Icons.bookmark_rounded,
+      () => [
+        for (final m in _repo.watchlist) movieRef(m.uuid),
+        for (final s in _repo.watchlistSeries) seriesRef(s.tvShowId),
+      ],
+    ),
+    _System(
+      tr('act_favorite'),
+      Icons.favorite_rounded,
+      () => [
+        for (final m in _repo.favorites) movieRef(m.uuid),
+        for (final s in _repo.favoriteSeries) seriesRef(s.tvShowId),
+      ],
+    ),
+    _System(
+      tr('watched_movies'),
+      Icons.movie_rounded,
+      () => [for (final m in _repo.watched) movieRef(m.uuid)],
+    ),
+    _System(
+      tr('watched_series'),
+      Icons.live_tv_rounded,
+      () => [for (final s in _repo.watchedSeries) seriesRef(s.tvShowId)],
+    ),
+  ];
+
+  void _setSort(_ListsSort s) {
+    setState(() => _sort = s);
+    Store.instance.setString('listsSort', s.name);
   }
 
   Future<void> _create() async {
-    final scheme = Theme.of(context).colorScheme;
+    final l = await openListEdit(context);
+    if (l == null || !mounted) return;
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => ListDetailScreen(listId: l.id)));
+  }
+
+  Future<void> _createShared() async {
     final c = TextEditingController();
-    final name = await showModalBottomSheet<String>(
+    final name = await showDialog<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: scheme.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 16,
-            bottom: 20 + MediaQuery.of(ctx).viewInsets.bottom),
-        child: Column(
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('sl_create')),
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
           children: [
-            Text(tr('sl_create'),
-                style: TextStyle(
-                    fontFamily: AppTheme.displayFont,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    color: scheme.onSurface)),
-            const SizedBox(height: 6),
-            Text(tr('sl_create_hint'),
-                style: TextStyle(
-                    fontFamily: AppTheme.bodyFont,
-                    fontSize: 12.5,
-                    color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 14),
+            Text(tr('sl_create_hint')),
             TextField(
               controller: c,
               autofocus: true,
               onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
               decoration: InputDecoration(hintText: tr('list_name')),
             ),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                  onPressed: () => Navigator.pop(ctx, c.text.trim()),
-                  child: Text(tr('create'))),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text(tr('create')),
+          ),
+        ],
+      ),
+    );
+    c.dispose();
+    final t = SocialController.instance.token;
+    if (name == null || name.isEmpty || t == null) return;
+    try {
+      final id = await SocialApi.instance.createList(t, name);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SharedListScreen(listId: id, initialName: name),
+        ),
+      );
+      _loadShared();
+    } catch (_) {}
+  }
+
+  /// Удержание своего списка: изменить или удалить с «Вернуть».
+  void _listActions(MovieList l) {
+    final scheme = Theme.of(context).colorScheme;
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: scheme.surfaceContainer,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_rounded),
+              title: Text(tr('list_edit')),
+              onTap: () {
+                Navigator.pop(sheet);
+                openListEdit(context, list: l);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline_rounded, color: scheme.error),
+              title: Text(
+                tr('delete_list'),
+                style: TextStyle(color: scheme.error),
+              ),
+              onTap: () async {
+                Navigator.pop(sheet);
+                await _repo.deleteList(l.id);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context)
+                  ..clearSnackBars()
+                  ..showSnackBar(
+                    undoSnackBar(
+                      text: trf('list_deleted', {'name': l.name}),
+                      label: tr('view_restore'),
+                      onUndo: () => _repo.restoreList(l.id),
+                    ),
+                  );
+              },
             ),
           ],
         ),
       ),
     );
-    if (name == null || name.isEmpty) return;
-    final t = SocialController.instance.token;
-    if (t == null) return;
-    try {
-      final id = await SocialApi.instance.createList(t, name);
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => SharedListScreen(listId: id, initialName: name)));
-      _load();
-    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // До входа в профиль — секцию не показываем (нечего синхронизировать).
+    final loggedIn = SocialController.instance.isLoggedIn;
     return ListenableBuilder(
-      listenable: SocialController.instance,
+      listenable: Listenable.merge([_repo, SocialController.instance]),
       builder: (context, _) {
-        if (!SocialController.instance.isLoggedIn) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 18),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-              child: Row(
-                children: [
-                  Text(tr('sl_section'),
-                      style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: scheme.onSurface)),
-                  const Spacer(),
-                  FilledButton.tonalIcon(
-                    onPressed: _create,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(tr('create')),
+        final q = _query.text.trim().toLowerCase();
+        final own = [
+          for (final l in _repo.lists)
+            if (q.isEmpty || l.name.toLowerCase().contains(q)) l,
+        ];
+        final items = {for (final l in own) l.id: resolveItems(l.items)};
+        switch (_sort) {
+          case _ListsSort.recent:
+            own.sort(
+              (a, b) => (b.editedAt ?? DateTime(0)).compareTo(
+                a.editedAt ?? DateTime(0),
+              ),
+            );
+          case _ListsSort.title:
+            own.sort((a, b) => a.name.compareTo(b.name));
+          case _ListsSort.size:
+            own.sort((a, b) => b.items.length.compareTo(a.items.length));
+        }
+        final shared = [
+          for (final s in _shared)
+            if (q.isEmpty || s.name.toLowerCase().contains(q)) s,
+        ];
+        return Scaffold(
+          appBar: AppBar(
+            title: _searching
+                ? TextField(
+                    controller: _query,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      hintText: tr('list_name'),
+                      border: InputBorder.none,
+                      filled: false,
+                    ),
+                  )
+                : FitText(tr('drawer_lists')),
+            actions: [
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).searchFieldLabel,
+                onPressed: () => setState(() {
+                  _searching = !_searching;
+                  if (!_searching) _query.clear();
+                }),
+                icon: Icon(
+                  _searching ? Icons.close_rounded : Icons.search_rounded,
+                ),
+              ),
+              if (loggedIn)
+                IconButton(
+                  tooltip: tr('sl_create'),
+                  onPressed: _createShared,
+                  icon: const Icon(Icons.group_add_rounded),
+                ),
+            ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: _create,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(tr('create_list')),
+          ),
+          body: CustomScrollView(
+            slivers: [
+              if (q.isEmpty)
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 200,
+                    child: CarouselView.weighted(
+                      flexWeights: const [3, 2, 1],
+                      itemSnapping: true,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      onTap: (i) {
+                        final s = _systems[i];
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ListDetailScreen.system(
+                              title: s.title,
+                              refs: s.refs,
+                            ),
+                          ),
+                        );
+                      },
+                      children: [
+                        for (final s in _systems) _SystemTile(system: s),
+                      ],
+                    ),
                   ),
-                ],
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 22, 8, 10),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('my_lists'),
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFont,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 17,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      PopupMenuButton<_ListsSort>(
+                        initialValue: _sort,
+                        onSelected: _setSort,
+                        itemBuilder: (_) => [
+                          for (final (s, key) in [
+                            (_ListsSort.recent, 'lists_sort_recent'),
+                            (_ListsSort.title, 'list_sort_title'),
+                            (_ListsSort.size, 'lists_sort_size'),
+                          ])
+                            PopupMenuItem(value: s, child: Text(tr(key))),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              Icon(
+                                Icons.sort_rounded,
+                                size: 20,
+                                color: scheme.primary,
+                              ),
+                              Text(
+                                tr(switch (_sort) {
+                                  _ListsSort.recent => 'lists_sort_recent',
+                                  _ListsSort.title => 'list_sort_title',
+                                  _ListsSort.size => 'lists_sort_size',
+                                }),
+                                style: TextStyle(
+                                  fontFamily: AppTheme.bodyFont,
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            if (_loaded && _lists.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                child: Text(tr('sl_none'),
-                    style: TextStyle(
+              if (own.isEmpty && shared.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      tr('no_lists_yet'),
+                      style: TextStyle(
                         fontFamily: AppTheme.bodyFont,
-                        fontSize: 13,
-                        color: scheme.onSurfaceVariant)),
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                sliver: SliverLayoutBuilder(
+                  builder: (context, box) {
+                    final w = box.crossAxisExtent;
+                    final cols = (w / 200).floor().clamp(2, 6);
+                    final cell = (w - (cols - 1) * 12) / cols;
+                    return SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: cols,
+                        mainAxisSpacing: 16,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: cell / (cell + 84),
+                      ),
+                      delegate: SliverChildListDelegate([
+                        for (final l in own)
+                          _ListCard(
+                            name: l.name,
+                            items: items[l.id]!,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ListDetailScreen(listId: l.id),
+                              ),
+                            ),
+                            onLongPress: () => _listActions(l),
+                          ),
+                        for (final s in shared)
+                          _ListCard(
+                            name: s.name,
+                            items: const [],
+                            shared: s,
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => SharedListScreen(
+                                    listId: s.id,
+                                    initialName: s.name,
+                                  ),
+                                ),
+                              );
+                              _loadShared();
+                            },
+                          ),
+                      ]),
+                    );
+                  },
+                ),
               ),
-            for (final l in _lists) _sharedCard(context, l),
-          ],
+            ],
+          ),
         );
       },
     );
   }
-
-  Widget _sharedCard(BuildContext context, SharedListSummary l) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () async {
-            await Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) =>
-                    SharedListScreen(listId: l.id, initialName: l.name)));
-            _load();
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      color: scheme.tertiaryContainer,
-                      borderRadius: BorderRadius.circular(14)),
-                  child: Icon(Icons.groups_rounded,
-                      color: scheme.onTertiaryContainer),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 17,
-                              color: scheme.onSurface)),
-                      const SizedBox(height: 4),
-                      Text(
-                          '${trf('sl_members_n', {'n': l.members})} · ${trf('movies_count', {'n': l.items})}',
-                          style: TextStyle(
-                              fontFamily: AppTheme.bodyFont,
-                              fontSize: 13,
-                              color: scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded,
-                    color: scheme.onSurfaceVariant),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
-class _ListData {
-  final String name;
-  final IconData icon;
-  final List<LibraryMovie> movies;
-  final List<LibrarySeries> series;
-  final bool deletable;
-  _ListData(this.name, this.icon, this.movies,
-      {this.series = const [], this.deletable = false});
-  int get count => movies.length + series.length;
-}
-
-class _ListDetail extends StatelessWidget {
-  final String title;
-  final List<LibraryMovie> movies;
-  final List<LibrarySeries> series;
-  const _ListDetail(
-      {required this.title, required this.movies, this.series = const []});
+/// Системный список в карусели: обложка и подпись-таблетка на ней.
+class _SystemTile extends StatelessWidget {
+  final _System system;
+  const _SystemTile({required this.system});
 
   @override
   Widget build(BuildContext context) {
-    final empty = movies.isEmpty && series.isEmpty;
-    return Scaffold(
-      appBar: AppBar(title: FitText(title)),
-      body: empty
-          ? EmptyState(
-              icon: Icons.list_alt_rounded,
-              title: title,
-              subtitle: tr('list_empty'))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
-              children: [
-                for (final m in movies) _movieTile(context, m),
-                for (final s in series) _seriesTile(context, s),
-              ],
-            ),
-    );
-  }
-
-  Widget _movieTile(BuildContext context, LibraryMovie m) {
     final scheme = Theme.of(context).colorScheme;
-    final meta = [if (m.year != null) '${m.year}'].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => showMovieSheet(context, m),
-          onLongPress: () => deleteMovieFromBase(context, m),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                Poster(title: m.displayTitle, url: m.displayPoster, width: 52),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(m.displayTitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                              height: 1.1,
-                              color: scheme.onSurface)),
-                      if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(meta,
-                            style: TextStyle(
-                                fontFamily: AppTheme.bodyFont,
-                                fontSize: 12.5,
-                                color: scheme.onSurfaceVariant)),
-                      ],
-                    ],
-                  ),
-                ),
-                if (m.currentScore != null) _scoreDot(scheme, m.currentScore!),
-              ],
+    final refs = system.refs();
+    final items = resolveItems(refs.take(4));
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ListCover(
+          items: items,
+          radius: 0,
+          empty: ColoredBox(
+            color: scheme.secondaryContainer,
+            child: Icon(
+              system.icon,
+              size: 40,
+              color: scheme.onSecondaryContainer,
             ),
           ),
         ),
-      ),
+        Positioned(
+          left: 10,
+          right: 10,
+          bottom: 10,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final wide = box.maxWidth > 150;
+              // Краешек карусели: места хватает только на значок.
+              if (box.maxWidth < 90) {
+                return Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      system.icon,
+                      size: 18,
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
+                );
+              }
+              return Align(
+                alignment: Alignment.bottomLeft,
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Icon(
+                        system.icon,
+                        size: 18,
+                        color: scheme.onSecondaryContainer,
+                      ),
+                      Flexible(
+                        child: Text(
+                          wide
+                              ? '${system.title} · ${refs.length}'
+                              : '${refs.length}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppTheme.bodyFont,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: scheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
+}
 
-  Widget _seriesTile(BuildContext context, LibrarySeries s) {
+/// Карточка своего или совместного списка: квадратная обложка, имя,
+/// счёт и полоса просмотренного.
+class _ListCard extends StatelessWidget {
+  final String name;
+  final List<ListItem> items;
+  final SharedListSummary? shared;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  const _ListCard({
+    required this.name,
+    required this.items,
+    this.shared,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final sc = s.displayScore;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => SeriesScreen(series: s))),
-          onLongPress: () => deleteSeriesFromBase(context, s),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
+    final stats = ListStats.of(items);
+    final sh = shared;
+    final meta = sh != null
+        ? '${trf('sl_members_n', {'n': sh.members})} · ${trn('list_items', sh.items)}'
+        : stats.total == 0
+        ? trn('list_items', 0)
+        // «Посмотрено 7 из 10» уже называет размер списка.
+        : trf('list_seen_of', {'a': stats.seen, 'b': stats.total});
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Stack(
-                  children: [
-                    Poster(title: s.displayTitle, url: s.displayPoster, width: 52),
-                    Positioned(
-                      left: 3,
-                      top: 3,
-                      child: Container(
-                        padding: const EdgeInsets.all(2.5),
-                        decoration: BoxDecoration(
-                            color: scheme.tertiary,
-                            borderRadius: BorderRadius.circular(7)),
-                        child: Icon(Icons.live_tv_rounded,
-                            size: 11, color: scheme.onTertiary),
+                ListCover(
+                  items: items,
+                  empty: ColoredBox(
+                    color: sh != null
+                        ? scheme.tertiaryContainer
+                        : scheme.surfaceContainerHigh,
+                    child: Icon(
+                      sh != null
+                          ? Icons.groups_rounded
+                          : Icons.playlist_play_rounded,
+                      size: 40,
+                      color: sh != null
+                          ? scheme.onTertiaryContainer
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (sh != null)
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      height: 28,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: scheme.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(14),
                       ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          Icon(
+                            Icons.groups_rounded,
+                            size: 16,
+                            color: scheme.onTertiaryContainer,
+                          ),
+                          Text(
+                            tr('list_shared'),
+                            style: TextStyle(
+                              fontFamily: AppTheme.bodyFont,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              color: scheme.onTertiaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTheme.displayFont,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              height: 1.2,
+              color: scheme.onSurface,
+            ),
+          ),
+          Text(
+            meta,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTheme.bodyFont,
+              fontSize: 12,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (sh == null && stats.total > 0)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 6,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: scheme.surfaceContainerHighest),
+                    FractionallySizedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: stats.progress,
+                      child: ColoredBox(color: scheme.primary),
                     ),
                   ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.displayTitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                              height: 1.1,
-                              color: scheme.onSurface)),
-                      const SizedBox(height: 3),
-                      Text(trf('episodes_n', {'n': s.episodesSeen}),
-                          style: TextStyle(
-                              fontFamily: AppTheme.bodyFont,
-                              fontSize: 12.5,
-                              color: scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                if (sc != null) _scoreDot(scheme, sc),
-              ],
+              ),
             ),
-          ),
-        ),
+        ],
       ),
     );
   }
-
-  Widget _scoreDot(ColorScheme scheme, double score) => Container(
-        width: 44,
-        height: 44,
-        alignment: Alignment.center,
-        decoration:
-            BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
-        child: Text(score.toStringAsFixed(1),
-            style: TextStyle(
-                fontFamily: AppTheme.displayFont,
-                fontWeight: FontWeight.w800,
-                fontSize: 14,
-                color: scheme.onPrimaryContainer)),
-      );
 }

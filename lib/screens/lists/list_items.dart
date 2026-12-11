@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+
+import '../../models/library_entry.dart';
+import '../../services/movie_repository.dart';
+import '../../widgets/poster.dart';
+import '../movie_sheet.dart';
+import '../series_screen.dart';
+
+/// Позиция списка, собранная из библиотеки: фильм или сериал.
+class ListItem {
+  final String ref;
+  final LibraryMovie? movie;
+  final LibrarySeries? series;
+  const ListItem(this.ref, {this.movie, this.series});
+
+  bool get isSeries => series != null;
+  // У фильма пустой постер или оценка — это его пустота, а не повод
+  // смотреть в сериал: выбор по тому, что за позиция.
+  String get title =>
+      movie != null ? movie!.displayTitle : series!.displayTitle;
+  String? get poster =>
+      movie != null ? movie!.displayPoster : series!.displayPoster;
+  int? get year => movie != null ? movie!.year : series!.year;
+  double? get score =>
+      movie != null ? movie!.currentScore : series!.displayScore;
+
+  /// Посмотрен: фильм досмотрен хоть раз, сериал досмотрен до конца.
+  bool get seen => movie != null
+      ? movie!.isWatched
+      : series!.finished || series!.isCompleted;
+
+  /// Длина непросмотренного фильма в минутах; у сериала не считаем.
+  int get leftMinutes => movie != null && !seen ? movie!.runtimeMin ?? 0 : 0;
+
+  /// Открывает карточку фильма или экран сериала.
+  void open(BuildContext context) {
+    if (movie != null) {
+      showMovieSheet(context, movie!);
+    } else {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => SeriesScreen(series: series!)));
+    }
+  }
+}
+
+/// Позиции по ссылкам; то, чего уже нет в библиотеке, пропускается.
+List<ListItem> resolveItems(Iterable<String> refs) {
+  final repo = MovieRepository.instance;
+  return [
+    for (final r in refs)
+      if (r.startsWith('m:') && repo.byUuid(r.substring(2)) != null)
+        ListItem(r, movie: repo.byUuid(r.substring(2)))
+      else if (r.startsWith('s:') && repo.seriesById(r.substring(2)) != null)
+        ListItem(r, series: repo.seriesById(r.substring(2))),
+  ];
+}
+
+/// Итоги списка: сколько посмотрено, средняя оценка, сколько часов осталось.
+class ListStats {
+  final int total;
+  final int seen;
+  final double? average;
+  final int leftHours;
+  const ListStats(this.total, this.seen, this.average, this.leftHours);
+
+  factory ListStats.of(List<ListItem> items) {
+    final scores = [
+      for (final i in items)
+        if (i.score != null) i.score!,
+    ];
+    final left = items.fold<int>(0, (n, i) => n + i.leftMinutes);
+    return ListStats(
+      items.length,
+      items.where((i) => i.seen).length,
+      scores.isEmpty
+          ? null
+          : (scores.reduce((a, b) => a + b) / scores.length * 10).round() / 10,
+      (left / 60).round(),
+    );
+  }
+
+  double get progress => total == 0 ? 0 : seen / total;
+}
+
+/// Обложка из постеров: сетка 2×2, каждый постер обрезан по ячейке.
+class ListCover extends StatelessWidget {
+  final List<ListItem> items;
+  final double radius;
+
+  /// В строку вместо 2×2 (шапка экрана списка).
+  final bool row;
+  final Widget? empty;
+  const ListCover({
+    super.key,
+    required this.items,
+    this.radius = 24,
+    this.row = false,
+    this.empty,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shown = items.take(4).toList();
+    Widget cell(int i) => i < shown.length
+        ? ClipRect(
+            child: LayoutBuilder(
+              builder: (context, box) => FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: Poster(
+                  title: shown[i].title,
+                  url: shown[i].poster,
+                  width: box.maxWidth.isFinite ? box.maxWidth : 120,
+                  radius: 0,
+                ),
+              ),
+            ),
+          )
+        : ColoredBox(color: scheme.surfaceContainerHighest);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: shown.isEmpty && empty != null
+          ? empty!
+          : row
+          ? Row(
+              spacing: 2,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (var i = 0; i < 4; i++) Expanded(child: cell(i))],
+            )
+          : Column(
+              spacing: 2,
+              children: [
+                for (final r in [0, 2])
+                  Expanded(
+                    child: Row(
+                      spacing: 2,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: cell(r)),
+                        Expanded(child: cell(r + 1)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}

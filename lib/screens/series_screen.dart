@@ -43,6 +43,7 @@ import '../widgets/viewing/pass_strip.dart';
 import 'browse_screens.dart';
 import 'delete_helpers.dart';
 import 'episode_grid_sheet.dart';
+import 'lists/list_picker_sheet.dart';
 import 'series_stats_screen.dart';
 import 'social/media_image_picker.dart';
 import 'review/series_reviews_section.dart';
@@ -112,9 +113,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
   /// Все серии сериала по порядку: [[сезон, номер], …] из списка сезонов.
   List<List<int>> get _orderedAll => [
-        for (final se in _seasons)
-          for (var n = 1; n <= se.episodeCount; n++) [se.number, n]
-      ];
+    for (final se in _seasons)
+      for (var n = 1; n <= se.episodeCount; n++) [se.number, n],
+  ];
 
   /// Серии от начала до (season, number) включительно.
   List<List<int>> _orderedUpTo(int season, int number) {
@@ -129,8 +130,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
   // ---- действия с серией (учитывают последовательный режим) ----
 
   EpisodeViewingHost _hostOf(TmdbEpisode ep) => EpisodeViewingHost(
-      s.tvShowId, ep.season, ep.number,
-      runtimeMin: ep.runtime, repo: _repo);
+    s.tvShowId,
+    ep.season,
+    ep.number,
+    runtimeMin: ep.runtime,
+    repo: _repo,
+  );
 
   /// Тап по галочке серии и «Смотрел ещё раз» в окне серии: окно отметки с
   /// номером будущего просмотра, затем запись с выбранной датой.
@@ -155,23 +160,39 @@ class _SeriesScreenState extends State<SeriesScreen> {
   /// же датой; у уже отмеченной серии это пересмотр.
   Future<void> _addEpisodeView(TmdbEpisode ep, DateTime? date) async {
     if (s.isEpisodeWatched(ep.season, ep.number)) {
-      await _repo.addEpisodeView(s.tvShowId, ep.season, ep.number,
-          date: date, runtimeMin: ep.runtime);
+      await _repo.addEpisodeView(
+        s.tvShowId,
+        ep.season,
+        ep.number,
+        date: date,
+        runtimeMin: ep.runtime,
+      );
     } else if (_sequential) {
       await _repo.markEpisodesBulk(
-          s.tvShowId, _orderedUpTo(ep.season, ep.number),
-          at: date, undated: date == null);
+        s.tvShowId,
+        _orderedUpTo(ep.season, ep.number),
+        at: date,
+        undated: date == null,
+      );
     } else {
-      await _repo.markEpisodeWatched(s.tvShowId, ep.season, ep.number,
-          runtimeMin: ep.runtime, at: date, undated: date == null);
+      await _repo.markEpisodeWatched(
+        s.tvShowId,
+        ep.season,
+        ep.number,
+        runtimeMin: ep.runtime,
+        at: date,
+        undated: date == null,
+      );
     }
     HapticFeedback.selectionClick();
   }
 
   /// Удержание галочки отмеченной серии: окно её последнего просмотра.
   void _openViewing(TmdbEpisode ep, Episode watched) => showViewingSheet(
-      context, _hostOf(ep),
-      viewId: watched.orderedViews.last.id);
+    context,
+    _hostOf(ep),
+    viewId: watched.orderedViews.last.id,
+  );
 
   /// Отмечает серию просмотренной с НЕИЗВЕСТНОЙ датой (удержание галочки у
   /// неотмеченной). Такая серия не попадает в ленту «Просмотрено».
@@ -180,21 +201,27 @@ class _SeriesScreenState extends State<SeriesScreen> {
       _snack(tr('episode_not_aired'));
       return;
     }
-    _repo.markEpisodeUnknown(s.tvShowId, ep.season, ep.number,
-        runtimeMin: ep.runtime);
+    _repo.markEpisodeUnknown(
+      s.tvShowId,
+      ep.season,
+      ep.number,
+      runtimeMin: ep.runtime,
+    );
     HapticFeedback.selectionClick();
     _snack(tr('marked_unknown'));
   }
 
   /// Статистика сериала: время, даты и путь по сезонам.
   void _openStats() {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => SeriesStatsScreen(
-        series: s,
-        seasons: List.of(_seasons),
-        tmdbId: _tmdbId,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SeriesStatsScreen(
+          series: s,
+          seasons: List.of(_seasons),
+          tmdbId: _tmdbId,
+        ),
       ),
-    ));
+    );
   }
 
   /// Картинка с оценками всех серий. Структура та же, что на экране: сезоны и
@@ -290,11 +317,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
   /// Сезон, на котором открыть экран: идущий пересмотр или край просмотра.
   Future<int> _pickSeason() => pickInitialSeason(
-        seasons: _seasons,
-        watched: s.episodes,
-        episodesOf: (n) => TmdbService.episodesOf(_tmdbId!, n),
-        rewatchClosedAt: s.rewatchClosedAt,
-      );
+    seasons: _seasons,
+    watched: s.episodes,
+    episodesOf: (n) => TmdbService.episodesOf(_tmdbId!, n),
+    rewatchClosedAt: s.rewatchClosedAt,
+  );
 
   /// «Закончить пересмотр»: экран уходит к краю просмотра, плашка с
   /// «Вернуть» возвращает пересмотр и его сезон.
@@ -313,17 +340,19 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(undoSnackBar(
-        text: trf('rewatch_finished', {'n': next}),
-        label: tr('view_restore'),
-        onUndo: () async {
-          await _repo.setRewatchClosedAt(s.tvShowId, before);
-          if (mounted && season != null && season != _season) {
-            setState(() => _season = season);
-            await _loadSeason(season);
-          }
-        },
-      ));
+      ..showSnackBar(
+        undoSnackBar(
+          text: trf('rewatch_finished', {'n': next}),
+          label: tr('view_restore'),
+          onUndo: () async {
+            await _repo.setRewatchClosedAt(s.tvShowId, before);
+            if (mounted && season != null && season != _season) {
+              setState(() => _season = season);
+              await _loadSeason(season);
+            }
+          },
+        ),
+      );
   }
 
   /// Цикл с YouTube (макет «Циклы с YouTube», Э1): один сезон, выпуск —
@@ -332,7 +361,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final yt = s.youtube!;
     _seasons = [
       TmdbSeason(
-          number: 1, name: tr('yt_issues'), episodeCount: yt.videos.length),
+        number: 1,
+        name: tr('yt_issues'),
+        episodeCount: yt.videos.length,
+      ),
     ];
     _season = 1;
     _eps = [
@@ -343,7 +375,8 @@ class _SeriesScreenState extends State<SeriesScreen> {
           return TmdbEpisode(
             season: 1,
             number: i + 1,
-            name: ytSubtitle(v.title) ??
+            name:
+                ytSubtitle(v.title) ??
                 (p != null ? trf('yt_published', {'date': longDate(p)}) : ''),
             airDate: p?.toIso8601String(),
             stillUrl: v.still,
@@ -358,8 +391,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
   Future<void> _refreshYouTube() async {
     final yt = s.youtube;
     if (yt == null) return;
-    final fresh = await YouTubeService.newVideos(yt, s.title,
-        fullEvery: const Duration(hours: 12));
+    final fresh = await YouTubeService.newVideos(
+      yt,
+      s.title,
+      fullEvery: const Duration(hours: 12),
+    );
     final missing = [
       for (final v in [...yt.videos, ...?fresh])
         if (v.published == null) v,
@@ -405,7 +441,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
       libCount[se] = (libCount[se] ?? 0) + 1;
       final num = e.number;
       if (num != null && num >= 1) {
-        libMax[se] = (libMax[se] == null || num > libMax[se]!) ? num : libMax[se]!;
+        libMax[se] = (libMax[se] == null || num > libMax[se]!)
+            ? num
+            : libMax[se]!;
       }
     }
     final nums = libCount.keys.toList()..sort();
@@ -414,8 +452,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
         TmdbSeason(
           number: n,
           name: 'Сезон $n',
-          episodeCount: [libMax[n] ?? 0, libCount[n] ?? 0]
-              .reduce((a, b) => a > b ? a : b),
+          episodeCount: [
+            libMax[n] ?? 0,
+            libCount[n] ?? 0,
+          ].reduce((a, b) => a > b ? a : b),
         ),
     ];
   }
@@ -494,6 +534,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 onSelected: (v) {
                   if (v == 'stats') _openStats();
                   if (v == 'grid') _shareGrid();
+                  if (v == 'lists') {
+                    showListPicker(context, seriesRef(s.tvShowId));
+                  }
                   if (v == 'delete') _deleteSeriesFromBase();
                   if (v == 'yt_list') openYouTube(s.youtube!.url);
                   if (v == 'yt_notify') {
@@ -506,8 +549,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
                       value: 'yt_list',
                       child: Row(
                         children: [
-                          Icon(Icons.smart_display_rounded,
-                              size: 20, color: scheme.primary),
+                          Icon(
+                            Icons.smart_display_rounded,
+                            size: 20,
+                            color: scheme.primary,
+                          ),
                           const SizedBox(width: 10),
                           Text(tr('yt_open_playlist')),
                         ],
@@ -523,8 +569,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     value: 'stats',
                     child: Row(
                       children: [
-                        Icon(Icons.insights_rounded,
-                            size: 20, color: scheme.primary),
+                        Icon(
+                          Icons.insights_rounded,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
                         const SizedBox(width: 10),
                         Text(tr('drawer_stats')),
                       ],
@@ -534,10 +583,27 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     value: 'grid',
                     child: Row(
                       children: [
-                        Icon(Icons.grid_view_rounded,
-                            size: 20, color: scheme.primary),
+                        Icon(
+                          Icons.grid_view_rounded,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
                         const SizedBox(width: 10),
                         Text(tr('grid_share')),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'lists',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.playlist_add_rounded,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(tr('manage_lists')),
                       ],
                     ),
                   ),
@@ -545,8 +611,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete_forever_rounded,
-                            size: 20, color: scheme.error),
+                        Icon(
+                          Icons.delete_forever_rounded,
+                          size: 20,
+                          color: scheme.error,
+                        ),
                         const SizedBox(width: 10),
                         Text(tr('delete_from_base')),
                       ],
@@ -575,8 +644,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 // оценкой, как у карточки фильма.
                 if (s.hasReview || s.seasonReviews.any((p) => p.hasReview))
                   SliverToBoxAdapter(
-                      child: SeriesReviewsSection(
-                          series: s, repo: _repo, seasons: _seasons)),
+                    child: SeriesReviewsSection(
+                      series: s,
+                      repo: _repo,
+                      seasons: _seasons,
+                    ),
+                  ),
                 if (_seasons.length > 1)
                   SliverToBoxAdapter(child: _seasonBar(scheme)),
                 SliverToBoxAdapter(child: _seasonToolbar(scheme)),
@@ -602,20 +675,20 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 // Факты ищутся по названию в Кинопоиске: циклу с YouTube
                 // они чужие.
                 if (!s.isYouTube)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: FactsSection(
-                      key: ValueKey('facts-series-${s.tvShowId}'),
-                      loader: () => FactsService.forMovie(
-                        kinopoiskId: s.kinopoiskId,
-                        imdbId: s.imdbId,
-                        title: s.displayTitle,
-                        year: s.year,
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: FactsSection(
+                        key: ValueKey('facts-series-${s.tvShowId}'),
+                        loader: () => FactsService.forMovie(
+                          kinopoiskId: s.kinopoiskId,
+                          imdbId: s.imdbId,
+                          title: s.displayTitle,
+                          year: s.year,
+                        ),
                       ),
                     ),
                   ),
-                ),
                 const SliverToBoxAdapter(child: SizedBox(height: 40)),
               ],
             ],
@@ -636,12 +709,15 @@ class _SeriesScreenState extends State<SeriesScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 16, bottom: 12),
-            child: Text(tr('cast'),
-                style: TextStyle(
-                    fontFamily: AppTheme.displayFont,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: scheme.primary)),
+            child: Text(
+              tr('cast'),
+              style: TextStyle(
+                fontFamily: AppTheme.displayFont,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+                color: scheme.primary,
+              ),
+            ),
           ),
           SizedBox(
             height: PersonCard.rowHeight(context),
@@ -653,11 +729,15 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 scale: 1,
                 haptic: false,
                 onTap: cast[i].id > 0
-                    ? () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => PersonScreen(
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => PersonScreen(
                             personId: cast[i].id,
                             personName: cast[i].name,
-                            personPhoto: cast[i].photoUrl)))
+                            personPhoto: cast[i].photoUrl,
+                          ),
+                        ),
+                      )
                     : null,
                 onLongPress: () =>
                     promptFavoriteCharacter(context, cast[i], s.displayTitle),
@@ -721,10 +801,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 Pressable(
                   scale: 1,
                   haptic: false,
-                  onTap: () => openPosterViewer(context,
-                      title: s.displayTitle,
-                      url: s.displayPoster,
-                      heroTag: widget.heroTag ?? 'sposter-${s.tvShowId}'),
+                  onTap: () => openPosterViewer(
+                    context,
+                    title: s.displayTitle,
+                    url: s.displayPoster,
+                    heroTag: widget.heroTag ?? 'sposter-${s.tvShowId}',
+                  ),
                   onLongPress: () => _editSeriesPoster(s),
                   child: Hero(
                     tag: widget.heroTag ?? 'sposter-${s.tvShowId}',
@@ -733,10 +815,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
                       borderRadius: BorderRadius.circular(16),
                       shadowColor: Colors.black54,
                       child: Poster(
-                          title: s.displayTitle,
-                          url: s.displayPoster,
-                          width: 104,
-                          radius: 16),
+                        title: s.displayTitle,
+                        url: s.displayPoster,
+                        width: 104,
+                        radius: 16,
+                      ),
                     ),
                   ),
                 ),
@@ -746,17 +829,20 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      FitText(s.displayTitle,
-                          maxLines: 3,
-                          // Одно длинное слово на крупном шрифте: лучше мельче,
-                          // чем «Improvizator / y».
-                          minScale: 0.45,
-                          style: const TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 24,
-                              height: 1.05,
-                              color: Colors.white)),
+                      FitText(
+                        s.displayTitle,
+                        maxLines: 3,
+                        // Одно длинное слово на крупном шрифте: лучше мельче,
+                        // чем «Improvizator / y».
+                        minScale: 0.45,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 24,
+                          height: 1.05,
+                          color: Colors.white,
+                        ),
+                      ),
                       if (yt != null) ...[
                         const SizedBox(height: 8),
                         YtChannelLine(name: yt.channelName, avatar: yt.avatar),
@@ -779,14 +865,15 @@ class _SeriesScreenState extends State<SeriesScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                  total > 0
-                                      ? trf('seen_of', {'n': shown, 'm': total})
-                                      : trf('episodes_n', {'n': shown}),
-                                  style: TextStyle(
-                                      fontFamily: AppTheme.bodyFont,
-                                      fontSize: 13,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.85))),
+                                total > 0
+                                    ? trf('seen_of', {'n': shown, 'm': total})
+                                    : trf('episodes_n', {'n': shown}),
+                                style: TextStyle(
+                                  fontFamily: AppTheme.bodyFont,
+                                  fontSize: 13,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                ),
+                              ),
                               if (total > 0) ...[
                                 const SizedBox(height: 8),
                                 ClipRRect(
@@ -821,14 +908,14 @@ class _SeriesScreenState extends State<SeriesScreen> {
   }
 
   Widget _gradientBg(ColorScheme scheme) => DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [scheme.primary, scheme.tertiary],
-          ),
-        ),
-      );
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [scheme.primary, scheme.tertiary],
+      ),
+    ),
+  );
 
   // ----------------------- действия (оценка/избранное) -----------------------
 
@@ -854,8 +941,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
             ),
             if (s.posterFile != null)
               ListTile(
-                leading: Icon(Icons.restore_rounded,
-                    color: scheme.onSurfaceVariant),
+                leading: Icon(
+                  Icons.restore_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
                 title: Text(tr('poster_reset')),
                 onTap: () => Navigator.pop(ctx, 'reset'),
               ),
@@ -888,16 +977,21 @@ class _SeriesScreenState extends State<SeriesScreen> {
       return;
     }
     try {
-      final res = await FilePicker.platform
-          .pickFiles(type: FileType.image, withData: true);
+      final res = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
       if (res == null || res.files.isEmpty) return;
       final f = res.files.single;
-      final raw = f.bytes ??
+      final raw =
+          f.bytes ??
           (f.path != null ? await File(f.path!).readAsBytes() : null);
       if (raw == null) return;
       final ok = await _repo.setSeriesPosterLocal(s.tvShowId, raw);
       if (mounted && ok) setState(() {});
-    } catch (_) {/* отмена/ошибка выбора файла — игнорируем */}
+    } catch (_) {
+      /* отмена/ошибка выбора файла — игнорируем */
+    }
   }
 
   Widget _actions(ColorScheme scheme) {
@@ -916,12 +1010,14 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final sc = rvAvg ?? epAvg ?? s.score;
     final own = epAvg ?? s.score;
     final label = fromReviews
-        ? tr(s.scoreSource == SeriesScoreSource.reviews
-            ? 'rvs_by_reviews'
-            : 'rvs_by_review')
+        ? tr(
+            s.scoreSource == SeriesScoreSource.reviews
+                ? 'rvs_by_reviews'
+                : 'rvs_by_review',
+          )
         : fromEp
-            ? tr(s.isYouTube ? 'yt_avg' : 'avg_of_episodes')
-            : tr('series_rating');
+        ? tr(s.isYouTube ? 'yt_avg' : 'avg_of_episodes')
+        : tr('series_rating');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
       child: Column(
@@ -935,24 +1031,27 @@ class _SeriesScreenState extends State<SeriesScreen> {
               onTap: fromReviews
                   ? () => _snack(tr('rvs_score_locked'))
                   : fromEp
-                      ? () => _snack(tr('series_avg_locked'))
-                      : _rateSeries,
+                  ? () => _snack(tr('series_avg_locked'))
+                  : _rateSeries,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                        fromReviews
-                            ? Icons.rate_review_rounded
-                            : sc != null
-                                ? Icons.star_rounded
-                                : Icons.star_border_rounded,
-                        size: 20,
-                        color: sc != null
-                            ? onScoreColor(sc)
-                            : scheme.onSurfaceVariant),
+                      fromReviews
+                          ? Icons.rate_review_rounded
+                          : sc != null
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      size: 20,
+                      color: sc != null
+                          ? onScoreColor(sc)
+                          : scheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 8),
                     // Длинная подпись свода ужимается, а не вылезает за край.
                     Flexible(
@@ -964,12 +1063,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
                               : tr('rate_series'),
                           maxLines: 1,
                           style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
-                              color: sc != null
-                                  ? onScoreColor(sc)
-                                  : scheme.onSurfaceVariant),
+                            fontFamily: AppTheme.displayFont,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                            color: sc != null
+                                ? onScoreColor(sc)
+                                : scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
@@ -983,23 +1083,31 @@ class _SeriesScreenState extends State<SeriesScreen> {
               padding: const EdgeInsets.only(top: 4, left: 6),
               child: Row(
                 children: [
-                  Icon(Icons.undo_rounded,
-                      size: 16, color: scheme.onSurfaceVariant),
+                  Icon(
+                    Icons.undo_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                        own != null
-                            ? trf('rvs_episodes_line',
-                                {'v': own.toStringAsFixed(1)})
-                            : tr('avg_of_episodes'),
-                        style: TextStyle(
-                            fontFamily: AppTheme.bodyFont,
-                            fontSize: 13,
-                            color: scheme.onSurfaceVariant)),
+                      own != null
+                          ? trf('rvs_episodes_line', {
+                              'v': own.toStringAsFixed(1),
+                            })
+                          : tr('avg_of_episodes'),
+                      style: TextStyle(
+                        fontFamily: AppTheme.bodyFont,
+                        fontSize: 13,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                   TextButton(
                     onPressed: () => _repo.setSeriesScoreSource(
-                        s.tvShowId, SeriesScoreSource.episodes),
+                      s.tvShowId,
+                      SeriesScoreSource.episodes,
+                    ),
                     child: Text(tr('rvs_back')),
                   ),
                 ],
@@ -1086,9 +1194,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
           HapticFeedback.lightImpact();
           _repo.toggleSeriesDropped(s.tvShowId);
         },
-        child: Icon(s.dropped
-            ? Icons.heart_broken_rounded
-            : Icons.heart_broken_outlined),
+        child: Icon(
+          s.dropped ? Icons.heart_broken_rounded : Icons.heart_broken_outlined,
+        ),
       ),
     ]);
   }
@@ -1113,19 +1221,21 @@ class _SeriesScreenState extends State<SeriesScreen> {
           for (final se in _seasons)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Builder(builder: (context) {
-                final p = seasonProgress(s, se.number, se.episodeCount);
-                return SeasonPill(
-                  label: trf('season_n', {'n': se.number}),
-                  fraction: p.fraction,
-                  done: p.done,
-                  selected: _season == se.number,
-                  onTap: () {
-                    setState(() => _season = se.number);
-                    _loadSeason(se.number);
-                  },
-                );
-              }),
+              child: Builder(
+                builder: (context) {
+                  final p = seasonProgress(s, se.number, se.episodeCount);
+                  return SeasonPill(
+                    label: trf('season_n', {'n': se.number}),
+                    fraction: p.fraction,
+                    done: p.done,
+                    selected: _season == se.number,
+                    onTap: () {
+                      setState(() => _season = se.number);
+                      _loadSeason(se.number);
+                    },
+                  );
+                },
+              ),
             ),
         ],
       ),
@@ -1158,21 +1268,28 @@ class _SeriesScreenState extends State<SeriesScreen> {
         spacing: 12,
         children: [
           _seasonButtons(
-              scheme, st, aired, label, st.action == SeasonAction.rewatch),
+            scheme,
+            st,
+            aired,
+            label,
+            st.action == SeasonAction.rewatch,
+          ),
           // Пока идёт пересмотр, полоса с «Закончить» стоит у каждого уже
           // просмотренного сезона: камера могла перейти к следующему.
           if (st.showsStrip || (rewatching && st.completed >= 1))
-            PassStrip(
-              state: st,
-              onFinish: rewatching ? _finishRewatch : null,
-            ),
+            PassStrip(state: st, onFinish: rewatching ? _finishRewatch : null),
         ],
       ),
     );
   }
 
-  Widget _seasonButtons(ColorScheme scheme, SeasonPassState st,
-      List<TmdbEpisode> aired, String label, bool rewatch) {
+  Widget _seasonButtons(
+    ColorScheme scheme,
+    SeasonPassState st,
+    List<TmdbEpisode> aired,
+    String label,
+    bool rewatch,
+  ) {
     return Row(
       children: [
         // Разом поставить одну оценку всем просмотренным сериям сезона.
@@ -1239,9 +1356,8 @@ class _SeriesScreenState extends State<SeriesScreen> {
               // Выпуск цикла с YouTube открывается в YouTube.
               Expanded(
                 child: InkWell(
-                  onTap: () => entry != null
-                      ? openYouTube(entry.url)
-                      : _openEpisode(ep),
+                  onTap: () =>
+                      entry != null ? openYouTube(entry.url) : _openEpisode(ep),
                   child: Padding(
                     padding: const EdgeInsets.all(8),
                     child: Row(
@@ -1258,24 +1374,30 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                     ? CachedNetworkImage(
                                         imageUrl: ep.stillUrl!,
                                         fit: BoxFit.cover,
-                                        memCacheWidth: (120 *
-                                                MediaQuery.devicePixelRatioOf(
-                                                    context))
-                                            .round(),
+                                        memCacheWidth:
+                                            (120 *
+                                                    MediaQuery.devicePixelRatioOf(
+                                                      context,
+                                                    ))
+                                                .round(),
                                         placeholder: (c, _) => Container(
-                                            color: scheme
-                                                .surfaceContainerHighest),
+                                          color: scheme.surfaceContainerHighest,
+                                        ),
                                         errorWidget: (c, u, e) => Container(
-                                            color:
-                                                scheme.surfaceContainerHighest,
-                                            child: Icon(Icons.tv_rounded,
-                                                color:
-                                                    scheme.onSurfaceVariant)),
+                                          color: scheme.surfaceContainerHighest,
+                                          child: Icon(
+                                            Icons.tv_rounded,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
                                       )
                                     : Container(
                                         color: scheme.surfaceContainerHighest,
-                                        child: Icon(Icons.tv_rounded,
-                                            color: scheme.onSurfaceVariant)),
+                                        child: Icon(
+                                          Icons.tv_rounded,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
                                 if (entry?.durSec != null)
                                   Positioned(
                                     right: 4,
@@ -1298,17 +1420,19 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                   // вылезает за край.
                                   Flexible(
                                     child: Text(
-                                        yt != null
-                                            ? yt.labelOf(ep.number)
-                                            : 'S${ep.season} · E${ep.number}',
-                                        maxLines: 1,
-                                        softWrap: false,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                            fontFamily: AppTheme.displayFont,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12.5,
-                                            color: scheme.primary)),
+                                      yt != null
+                                          ? yt.labelOf(ep.number)
+                                          : 'S${ep.season} · E${ep.number}',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: AppTheme.displayFont,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
                                   ),
                                   if (!aired) ...[
                                     const SizedBox(width: 6),
@@ -1317,15 +1441,18 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              Text(ep.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontFamily: AppTheme.bodyFont,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 13.5,
-                                      height: 1.15,
-                                      color: scheme.onSurface)),
+                              Text(
+                                ep.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: AppTheme.bodyFont,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
+                                  height: 1.15,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
                               if (sc != null) ...[
                                 const SizedBox(height: 5),
                                 _epScoreChip(scheme, sc),
@@ -1368,20 +1495,27 @@ class _SeriesScreenState extends State<SeriesScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
-            color: scheme.tertiaryContainer,
-            borderRadius: BorderRadius.circular(10)),
+          color: scheme.tertiaryContainer,
+          borderRadius: BorderRadius.circular(10),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.schedule_rounded,
-                size: 11, color: scheme.onTertiaryContainer),
+            Icon(
+              Icons.schedule_rounded,
+              size: 11,
+              color: scheme.onTertiaryContainer,
+            ),
             const SizedBox(width: 3),
-            Text(tr('not_aired_badge'),
-                style: TextStyle(
-                    fontFamily: AppTheme.bodyFont,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 10.5,
-                    color: scheme.onTertiaryContainer)),
+            Text(
+              tr('not_aired_badge'),
+              style: TextStyle(
+                fontFamily: AppTheme.bodyFont,
+                fontWeight: FontWeight.w700,
+                fontSize: 10.5,
+                color: scheme.onTertiaryContainer,
+              ),
+            ),
           ],
         ),
       ),
@@ -1391,27 +1525,44 @@ class _SeriesScreenState extends State<SeriesScreen> {
   /// Кружок отметки: пусто → галочка → число просмотров (×2, ×3…) ВМЕСТО
   /// галочки. Невышедшая непросмотренная серия — часы (нельзя отметить).
   Widget _checkCircle(
-      ColorScheme scheme, bool watched, int watches, bool aired) {
+    ColorScheme scheme,
+    bool watched,
+    int watches,
+    bool aired,
+  ) {
     Widget child;
     if (!watched && !aired) {
-      child = Icon(Icons.schedule_rounded,
-          key: const ValueKey('soon'),
-          size: 19,
-          color: scheme.onSurfaceVariant.withValues(alpha: 0.6));
+      child = Icon(
+        Icons.schedule_rounded,
+        key: const ValueKey('soon'),
+        size: 19,
+        color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+      );
     } else if (!watched) {
-      child = Icon(Icons.check_rounded,
-          key: const ValueKey('empty'), size: 20, color: scheme.outline);
+      child = Icon(
+        Icons.check_rounded,
+        key: const ValueKey('empty'),
+        size: 20,
+        color: scheme.outline,
+      );
     } else if (watches >= 2) {
-      child = Text('×$watches',
-          key: ValueKey('x$watches'),
-          style: TextStyle(
-              fontFamily: AppTheme.displayFont,
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-              color: scheme.onPrimary));
+      child = Text(
+        '×$watches',
+        key: ValueKey('x$watches'),
+        style: TextStyle(
+          fontFamily: AppTheme.displayFont,
+          fontWeight: FontWeight.w800,
+          fontSize: 14,
+          color: scheme.onPrimary,
+        ),
+      );
     } else {
-      child = Icon(Icons.check_rounded,
-          key: const ValueKey('check'), size: 20, color: scheme.onPrimary);
+      child = Icon(
+        Icons.check_rounded,
+        key: const ValueKey('check'),
+        size: 20,
+        color: scheme.onPrimary,
+      );
     }
     return AnimatedContainer(
       duration: const Duration(milliseconds: 260),
@@ -1423,33 +1574,45 @@ class _SeriesScreenState extends State<SeriesScreen> {
         color: watched ? scheme.primary : Colors.transparent,
         shape: BoxShape.circle,
         border: Border.all(
-            color: watched ? scheme.primary : scheme.outline, width: 2),
+          color: watched ? scheme.primary : scheme.outline,
+          width: 2,
+        ),
       ),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 240),
         switchInCurve: Curves.easeOutBack,
-        transitionBuilder: (c, a) =>
-            ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+        transitionBuilder: (c, a) => ScaleTransition(
+          scale: a,
+          child: FadeTransition(opacity: a, child: c),
+        ),
         child: child,
       ),
     );
   }
 
   Widget _epScoreChip(ColorScheme scheme, double sc) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-            color: scoreColor(sc), borderRadius: BorderRadius.circular(14)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.star_rounded, size: 14, color: onScoreColor(sc)),
-          const SizedBox(width: 3),
-          Text(sc.toStringAsFixed(1),
-              style: TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                  color: onScoreColor(sc))),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: scoreColor(sc),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.star_rounded, size: 14, color: onScoreColor(sc)),
+        const SizedBox(width: 3),
+        Text(
+          sc.toStringAsFixed(1),
+          style: TextStyle(
+            fontFamily: AppTheme.displayFont,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+            color: onScoreColor(sc),
+          ),
+        ),
+      ],
+    ),
+  );
 
   /// Массово задаёт дату/время просмотра всем просмотренным сериям сезона.
   /// Если серии смотрели в РАЗНЫЕ дни — спрашивает подтверждение перед тем как
@@ -1476,7 +1639,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
     );
     final dt = time == null
         ? DateTime(picked.year, picked.month, picked.day)
-        : DateTime(picked.year, picked.month, picked.day, time.hour, time.minute);
+        : DateTime(
+            picked.year,
+            picked.month,
+            picked.day,
+            time.hour,
+            time.minute,
+          );
     if (!mounted) return;
     // Потеря данных: если серии смотрели в разные дни, схлопывание в одну дату
     // сотрёт историю — предупреждаем.
@@ -1498,11 +1667,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(undoSnackBar(
-        text: trf('season_dated', {'n': n}),
-        label: tr('undo'),
-        onUndo: () => _repo.restoreFromSnapshot(const [], [snap]),
-      ));
+      ..showSnackBar(
+        undoSnackBar(
+          text: trf('season_dated', {'n': n}),
+          label: tr('undo'),
+          onUndo: () => _repo.restoreFromSnapshot(const [], [snap]),
+        ),
+      );
   }
 
   /// Диалог подтверждения (destructive-акцент на кнопке).
@@ -1515,12 +1686,15 @@ class _SeriesScreenState extends State<SeriesScreen> {
         content: Text(body),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('cancel'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('cancel')),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
-                backgroundColor: scheme.error, foregroundColor: scheme.onError),
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+            ),
             child: Text(confirmLabel),
           ),
         ],
@@ -1565,8 +1739,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (aired.isEmpty) return;
     final date = choice.date;
     if (!first) {
-      final n = await _repo.completeSeasonPass(
-          s.tvShowId, season, [for (final e in aired) e.number], date);
+      final n = await _repo.completeSeasonPass(s.tvShowId, season, [
+        for (final e in aired) e.number,
+      ], date);
       if (mounted && n > 0) _snack(trf('season_rewatched', {'c': n}));
       return;
     }
@@ -1574,15 +1749,22 @@ class _SeriesScreenState extends State<SeriesScreen> {
       for (final e in aired)
         if (!s.isEpisodeWatched(e.season, e.number)) e,
     ];
-    await _repo.markSeason(s.tvShowId, season, [for (final e in fresh) e.number],
-        runtimes: {for (final e in fresh) e.number: e.runtime}, date: date);
+    await _repo.markSeason(
+      s.tvShowId,
+      season,
+      [for (final e in fresh) e.number],
+      runtimes: {for (final e in fresh) e.number: e.runtime},
+      date: date,
+    );
     if (!mounted) return;
     if (choice.friends.isEmpty) {
       // Честно предупреждаем: без даты сезон не попадёт в ленту «Просмотрено»
       // (записи без даты туда намеренно не идут).
-      _snack(date == null
-          ? trf('season_done_undated', {'n': season})
-          : trf('season_done', {'n': season}));
+      _snack(
+        date == null
+            ? trf('season_done_undated', {'n': season})
+            : trf('season_done', {'n': season}),
+      );
       return;
     }
     final eps = [
@@ -1600,7 +1782,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
           watchedAt: date,
           episodes: eps,
         );
-      } catch (_) {/* пропускаем этого друга */}
+      } catch (_) {
+        /* пропускаем этого друга */
+      }
     }
     if (mounted) _snack(trf('cowatch_marked', {'n': choice.friends.length}));
   }
@@ -1622,11 +1806,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(undoSnackBar(
-        text: tr('season_cleared'),
-        label: tr('view_restore'),
-        onUndo: () => _repo.restoreFromSnapshot(const [], [snap]),
-      ));
+      ..showSnackBar(
+        undoSnackBar(
+          text: tr('season_cleared'),
+          label: tr('view_restore'),
+          onUndo: () => _repo.restoreFromSnapshot(const [], [snap]),
+        ),
+      );
   }
 
   /// Подтверждение перед снятием всех просмотров сезона: вместе с отметками
@@ -1649,12 +1835,15 @@ class _SeriesScreenState extends State<SeriesScreen> {
         content: Text(body),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('cancel'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('cancel')),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
-                backgroundColor: scheme.error, foregroundColor: scheme.onError),
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+            ),
             child: Text(tr('unmark_season_action')),
           ),
         ],
@@ -1671,9 +1860,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (r == null) return;
     final n = await _repo.setSeasonScore(s.tvShowId, _season!, r);
     if (mounted) {
-      _snack(n > 0
-          ? trf('season_rated', {'n': n, 'v': r.toStringAsFixed(1)})
-          : tr('season_no_watched'));
+      _snack(
+        n > 0
+            ? trf('season_rated', {'n': n, 'v': r.toStringAsFixed(1)})
+            : tr('season_no_watched'),
+      );
     }
   }
 
@@ -1683,19 +1874,27 @@ class _SeriesScreenState extends State<SeriesScreen> {
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
-          Icon(Icons.cloud_off_rounded,
-              size: 52, color: scheme.onSurfaceVariant),
+          Icon(
+            Icons.cloud_off_rounded,
+            size: 52,
+            color: scheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
-          Text(tr('no_episodes'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontFamily: AppTheme.bodyFont)),
+          Text(
+            tr('no_episodes'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontFamily: AppTheme.bodyFont),
+          ),
           const SizedBox(height: 6),
-          Text(tr('link_hint'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontFamily: AppTheme.bodyFont,
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant)),
+          Text(
+            tr('link_hint'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppTheme.bodyFont,
+              fontSize: 12.5,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: 16),
           // Ручная привязка: ввести название кириллицей и выбрать из TMDB.
           FilledButton.icon(
@@ -1750,12 +1949,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
           if (!didInit) {
             didInit = true;
-            WidgetsBinding.instance
-                .addPostFrameCallback((_) => run(ctl.text));
+            WidgetsBinding.instance.addPostFrameCallback((_) => run(ctl.text));
           }
           return Padding(
             padding: EdgeInsets.only(
-                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
+              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+            ),
             child: SizedBox(
               height: MediaQuery.of(sheetCtx).size.height * 0.7,
               child: Column(
@@ -1763,11 +1962,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 children: [
                   const SizedBox(height: 12),
                   Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                          color: scheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(2))),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
                     child: Row(
@@ -1778,7 +1979,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
                             autofocus: false,
                             textInputAction: TextInputAction.search,
                             onSubmitted: run,
-                            style: const TextStyle(fontFamily: AppTheme.bodyFont),
+                            style: const TextStyle(
+                              fontFamily: AppTheme.bodyFont,
+                            ),
                             decoration: InputDecoration(
                               hintText: tr('link_hint_field'),
                               prefixIcon: const Icon(Icons.search_rounded),
@@ -1793,15 +1996,17 @@ class _SeriesScreenState extends State<SeriesScreen> {
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
-                            onPressed: () => run(ctl.text),
-                            child: Text(tr('link_find'))),
+                          onPressed: () => run(ctl.text),
+                          child: Text(tr('link_find')),
+                        ),
                       ],
                     ),
                   ),
                   if (loading)
                     const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: CircularProgressIndicator()),
+                      padding: EdgeInsets.all(24),
+                      child: CircularProgressIndicator(),
+                    ),
                   Expanded(
                     child: ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
@@ -1822,39 +2027,49 @@ class _SeriesScreenState extends State<SeriesScreen> {
                               },
                               child: Padding(
                                 padding: const EdgeInsets.all(8),
-                                child: Row(children: [
-                                  Poster(
+                                child: Row(
+                                  children: [
+                                    Poster(
                                       title: t.title,
                                       url: t.posterUrl,
-                                      width: 44),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(t.title,
+                                      width: 44,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            t.title,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
-                                                fontFamily: AppTheme.displayFont,
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 14.5,
-                                                color: scheme.onSurface)),
-                                        if (t.year != null)
-                                          Text('${t.year}',
+                                              fontFamily: AppTheme.displayFont,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 14.5,
+                                              color: scheme.onSurface,
+                                            ),
+                                          ),
+                                          if (t.year != null)
+                                            Text(
+                                              '${t.year}',
                                               style: TextStyle(
-                                                  fontFamily: AppTheme.bodyFont,
-                                                  fontSize: 12.5,
-                                                  color:
-                                                      scheme.onSurfaceVariant)),
-                                      ],
+                                                fontFamily: AppTheme.bodyFont,
+                                                fontSize: 12.5,
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  Icon(Icons.link_rounded,
-                                      color: scheme.primary),
-                                ]),
+                                    Icon(
+                                      Icons.link_rounded,
+                                      color: scheme.primary,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -1874,21 +2089,21 @@ class _SeriesScreenState extends State<SeriesScreen> {
   // ----------------------------- оценки -----------------------------
 
   void _rateSeries() => _ratingSheet(
-        title: s.displayTitle,
-        initial: s.score,
-        onCommit: (v) => _repo.setSeriesScore(s.tvShowId, v),
-      );
+    title: s.displayTitle,
+    initial: s.score,
+    onCommit: (v) => _repo.setSeriesScore(s.tvShowId, v),
+  );
 
   /// Открывает окно серии (нижней панелью, как карточка фильма).
   void _openEpisode(TmdbEpisode ep) => showEpisodeSheet(
-        context,
-        seriesId: s.tvShowId,
-        seriesTitle: s.displayTitle,
-        ep: ep,
-        canMark: _aired(ep),
-        onMark: () => _tapCheck(ep),
-        repo: _repo,
-      );
+    context,
+    seriesId: s.tvShowId,
+    seriesTitle: s.displayTitle,
+    ep: ep,
+    canMark: _aired(ep),
+    onMark: () => _tapCheck(ep),
+    repo: _repo,
+  );
 
   /// Универсальный лист оценки (сериал / серия) со слайдером-линейкой.
   void _ratingSheet({
@@ -1913,21 +2128,26 @@ class _SeriesScreenState extends State<SeriesScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                        color: scheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2))),
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
                 const SizedBox(height: 14),
-                Text(title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontFamily: AppTheme.displayFont,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        color: scheme.onSurface)),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFont,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: scheme.onSurface,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -1943,17 +2163,23 @@ class _SeriesScreenState extends State<SeriesScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(rated ? val.toStringAsFixed(1) : '—',
-                          style: TextStyle(
-                              fontFamily: AppTheme.displayFont,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 46,
-                              color: rated
-                                  ? scoreColor(val)
-                                  : scheme.onSurfaceVariant)),
+                      Text(
+                        rated ? val.toStringAsFixed(1) : '—',
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 46,
+                          color: rated
+                              ? scoreColor(val)
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      Icon(Icons.dialpad_rounded,
-                          size: 18, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.dialpad_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ],
                   ),
                 ),
@@ -1987,10 +2213,8 @@ class _SeriesScreenState extends State<SeriesScreen> {
   }
 
   void _snack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      behavior: SnackBarBehavior.floating,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+    );
   }
 }
-
