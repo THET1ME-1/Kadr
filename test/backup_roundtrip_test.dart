@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kadr/models/diary_book.dart';
 import 'package:kadr/models/library_entry.dart';
 import 'package:kadr/models/review.dart';
 import 'package:kadr/services/backup_service.dart';
@@ -25,6 +26,7 @@ void main() {
         moods: ['🔥', '😍'],
         withWhom: 'с Мариной',
         friendIds: ['u2'],
+        personIds: ['n:марина'],
         place: 'cinema',
         photoFile: 'p_diary_$note.jpg',
         note: note,
@@ -163,10 +165,37 @@ void main() {
   Map<String, dynamic> plain(Object o) =>
       jsonDecode(jsonEncode(o)) as Map<String, dynamic>;
 
+  DiaryBook fullBook() => DiaryBook(
+        people: [
+          DiaryPerson(
+            id: 'n:марина',
+            name: 'Марина',
+            color: 3,
+            friendId: 'u2',
+            notFriends: ['u7'],
+            editedAt: later,
+            deleted: true,
+          ),
+        ],
+        places: [
+          DiaryPlace(
+              id: 'p1',
+              name: 'Дача',
+              icon: 'cottage',
+              editedAt: later,
+              deleted: true),
+        ],
+        moods: [
+          DiaryMood(
+              emoji: '🫠', label: 'Растаял', editedAt: later, deleted: true),
+        ],
+      );
+
   Map<String, dynamic> library() => plain({
         'movies': [fullMovie().toJson()],
         'series': [fullSeries().toJson()],
         'lists': [fullList.toJson()],
+        'diary': fullBook().toJson(),
       });
 
   /// Пустое значение в образце: поле есть, но круг его не проверит.
@@ -191,8 +220,14 @@ void main() {
       'просмотр': ['id', 'date', 'score', 'diary', 'edited', 'drop'],
       'брошен': ['min', 'why'],
       'дневник': [
-        'moods', 'withWhom', 'friendIds', 'place', 'photoFile', 'note', //
+        'moods', 'withWhom', 'friendIds', 'personIds', 'place', 'photoFile',
+        'note', //
       ],
+      'человек': [
+        'id', 'name', 'color', 'friendId', 'notFriends', 'edited', 'deleted',
+      ],
+      'место': ['id', 'name', 'icon', 'edited', 'deleted'],
+      'своя эмоция': ['emoji', 'label', 'edited', 'deleted'],
       'разбор': [
         'title', 'criteria', 'verdict', 'pros', 'cons', 'spoilers', 'shared',
         'draft', 'createdAt', 'updatedAt', 'publishedAt', 'viewId', //
@@ -250,6 +285,9 @@ void main() {
           (series['seasonReviews'] as List).single as Map<String, dynamic>,
       'выход сериала': series['air'] as Map<String, dynamic>,
       'список': plain(fullList.toJson()),
+      'человек': plain(fullBook().people.single.toJson()),
+      'место': plain(fullBook().places.single.toJson()),
+      'своя эмоция': plain(fullBook().moods.single.toJson()),
     };
 
     for (final e in expected.entries) {
@@ -305,7 +343,7 @@ void main() {
     };
 
     Map<String, dynamic> body(Map<String, dynamic> merged) => {
-          for (final k in ['movies', 'series', 'lists']) k: merged[k],
+          for (final k in ['movies', 'series', 'lists', 'diary']) k: merged[k],
         };
 
     test('полная запись локальна', () {

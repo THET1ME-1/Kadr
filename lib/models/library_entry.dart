@@ -38,9 +38,15 @@ class MovieEmotion {
 /// Привязана к конкретному просмотру ([Viewing]) или серии ([Episode]).
 class DiaryEntry {
   List<String> moods; // эмодзи настроения (мультивыбор)
-  String? withWhom; // «с кем» — свободный текст
+
+  /// «С кем» строкой. Новые версии пишут сюда имена людей из [personIds],
+  /// чтобы старые версии и копии их показывали; читают только [personIds].
+  String? withWhom;
   List<String> friendIds; // id друзей (для связи и авто-co-watch)
-  String? place; // home | cinema | trip
+
+  /// Люди из справочника дневника ([DiaryPerson.id]).
+  List<String> personIds;
+  String? place; // home | cinema | guest | trip или id своего места
   String? photoFile; // локальный файл фото (билет/зал)
   String? note; // короткая заметка на этот просмотр
 
@@ -48,16 +54,19 @@ class DiaryEntry {
     List<String>? moods,
     this.withWhom,
     List<String>? friendIds,
+    List<String>? personIds,
     this.place,
     this.photoFile,
     this.note,
   })  : moods = moods ?? [],
-        friendIds = friendIds ?? [];
+        friendIds = friendIds ?? [],
+        personIds = personIds ?? [];
 
   bool get isEmpty =>
       moods.isEmpty &&
       (withWhom == null || withWhom!.isEmpty) &&
       friendIds.isEmpty &&
+      personIds.isEmpty &&
       place == null &&
       photoFile == null &&
       (note == null || note!.isEmpty);
@@ -67,6 +76,7 @@ class DiaryEntry {
         moods: (j['moods'] as List? ?? []).map((e) => '$e').toList(),
         withWhom: j['withWhom'] as String?,
         friendIds: (j['friendIds'] as List? ?? []).map((e) => '$e').toList(),
+        personIds: (j['personIds'] as List? ?? []).map((e) => '$e').toList(),
         place: j['place'] as String?,
         photoFile: j['photoFile'] as String?,
         note: j['note'] as String?,
@@ -76,6 +86,7 @@ class DiaryEntry {
         if (moods.isNotEmpty) 'moods': moods,
         if (withWhom != null && withWhom!.isNotEmpty) 'withWhom': withWhom,
         if (friendIds.isNotEmpty) 'friendIds': friendIds,
+        if (personIds.isNotEmpty) 'personIds': personIds,
         if (place != null) 'place': place,
         if (photoFile != null) 'photoFile': photoFile,
         if (note != null && note!.isNotEmpty) 'note': note,

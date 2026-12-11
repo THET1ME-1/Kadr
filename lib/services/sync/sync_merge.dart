@@ -1,3 +1,4 @@
+import '../../models/diary_book.dart';
 import '../../models/library_entry.dart';
 import '../../models/review.dart';
 
@@ -128,13 +129,40 @@ Map<String, dynamic> mergeSnapshots(
     }
   }
 
+  final book = _mergeDiaryBook(
+    DiaryBook.fromJson((local['diary'] as Map?)?.cast<String, dynamic>()),
+    DiaryBook.fromJson((remote['diary'] as Map?)?.cast<String, dynamic>()),
+  );
+
   return {
     'kind': kSyncKind,
     'version': kSyncVersion,
     'movies': movies,
     'series': series,
     'lists': lists,
+    if (!book.isEmpty) 'diary': book.toJson(),
   };
+}
+
+/// Справочники дневника: запись узнаётся по id (эмоция — по эмодзи),
+/// побеждает позднее правленая, удаление — тоже правка.
+DiaryBook _mergeDiaryBook(DiaryBook a, DiaryBook b) {
+  List<T> merge<T>(List<T> x, List<T> y, String Function(T) key,
+      DateTime? Function(T) edited) {
+    final out = <String, T>{for (final e in x) key(e): e};
+    for (final e in y) {
+      final k = key(e);
+      final had = out[k];
+      out[k] = had == null ? e : newerEntry(had, e, edited);
+    }
+    return out.values.toList();
+  }
+
+  return DiaryBook(
+    people: merge(a.people, b.people, (p) => p.id, (p) => p.editedAt),
+    places: merge(a.places, b.places, (p) => p.id, (p) => p.editedAt),
+    moods: merge(a.moods, b.moods, (m) => m.emoji, (m) => m.editedAt),
+  );
 }
 
 /// Объединяет просмотры двух сторон. Запись узнаётся по id, а если id разные

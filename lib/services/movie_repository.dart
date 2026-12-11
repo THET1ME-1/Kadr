@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../l10n/locale_controller.dart';
+import '../models/diary_book.dart';
 import '../models/library_entry.dart';
 import '../models/review.dart';
 import '../utils/movie_reviews.dart';
@@ -76,10 +77,11 @@ class _Parsed {
   final List<LibraryMovie> movies;
   final List<LibrarySeries> series;
   final List<MovieList> lists;
+  final DiaryBook book;
 
   /// Записи, на которых разбор упал (только в терпимом режиме).
   final int skipped;
-  const _Parsed(this.movies, this.series, this.lists, this.skipped);
+  const _Parsed(this.movies, this.series, this.lists, this.book, this.skipped);
 
   bool get isEmpty => movies.isEmpty && series.isEmpty && lists.isEmpty;
 
@@ -87,6 +89,7 @@ class _Parsed {
         'movies': [for (final m in movies) m.toJson()],
         'series': [for (final s in series) s.toJson()],
         'lists': [for (final l in lists) l.toJson()],
+        if (!book.isEmpty) 'diary': book.toJson(),
       };
 }
 
@@ -132,6 +135,10 @@ class MovieRepository extends ChangeNotifier {
   final List<LibraryMovie> _movies = [];
   final List<LibrarySeries> _series = [];
   final List<MovieList> _lists = [];
+
+  /// Свои люди, места и эмоции дневника.
+  DiaryBook _book = DiaryBook();
+  DiaryBook get diaryBook => _book;
   bool _loaded = false;
 
   /// Кэш ленты «Просмотрено» (по комбинации фильмы/сериалы). Пересборка ленты
@@ -365,7 +372,16 @@ class MovieRepository extends ChangeNotifier {
     final movies = each('movies', LibraryMovie.fromJson);
     final series = each('series', LibrarySeries.fromJson);
     final lists = each('lists', MovieList.fromJson);
-    return _Parsed(movies, series, lists, skipped);
+    DiaryBook book;
+    try {
+      book = DiaryBook.fromJson(
+          (data['diary'] as Map?)?.cast<String, dynamic>());
+    } catch (err) {
+      if (!tolerant) rethrow;
+      skipped++;
+      book = DiaryBook();
+    }
+    return _Parsed(movies, series, lists, book, skipped);
   }
 
   /// Подменяет библиотеку разобранной. Возвращает число пропущенных записей.
@@ -386,9 +402,46 @@ class MovieRepository extends ChangeNotifier {
     _lists
       ..clear()
       ..addAll(parsed.lists);
+    _book = parsed.book;
     _stampWatchlistDates();
     _movies.forEach(bindLooseReviews);
+    _adoptWithWhom();
     return parsed.skipped;
+  }
+
+  /// Старое свободное поле «с кем» переезжает в справочник людей. Id из
+  /// имени, поэтому два устройства заводят одного и того же человека.
+  /// Запись, где люди уже выбраны, не трогается.
+  void _adoptWithWhom() {
+    for (final d in allDiaries()) {
+      final raw = d.withWhom?.trim() ?? '';
+      if (raw.isEmpty || d.personIds.isNotEmpty) continue;
+      for (final name in splitWithWhom(raw)) {
+        final id = personIdFromName(name);
+        if (_book.person(id) == null) {
+          _book.people.add(DiaryPerson(
+              id: id, name: name, color: _book.people.length));
+        }
+        d.personIds.add(id);
+      }
+    }
+  }
+
+  /// Все записи дневника библиотеки: просмотры фильмов и серий.
+  Iterable<DiaryEntry> allDiaries() sync* {
+    for (final m in _movies) {
+      for (final v in m.viewings) {
+        if (v.diary != null) yield v.diary!;
+      }
+    }
+    for (final s in _series) {
+      for (final e in s.episodes) {
+        if (e.diary != null) yield e.diary!;
+        for (final v in e.rewatchViews) {
+          if (v.diary != null) yield v.diary!;
+        }
+      }
+    }
   }
 
   /// Сериалы из импорта TV Time и версий до 0.20 лежат в «Буду смотреть» без
@@ -405,6 +458,7 @@ class MovieRepository extends ChangeNotifier {
         'movies': [for (final m in _movies) m.toJson()],
         'series': [for (final s in _series) s.toJson()],
         'lists': [for (final l in _lists) l.toJson()],
+        if (!_book.isEmpty) 'diary': _book.toJson(),
       };
 
   /// Разрешает записать ПУСТУЮ библиотеку (только для явной очистки clearAll).
@@ -503,6 +557,7 @@ class MovieRepository extends ChangeNotifier {
     _movies.clear();
     _series.clear();
     _lists.clear();
+    _book = DiaryBook();
     _limitHit = false;
     // Сбрасываем запомненные уведомления о новых сериях.
     await Store.instance.setStringList('notifiedEpisodeKeys', const []);
@@ -1796,6 +1851,175 @@ class MovieRepository extends ChangeNotifier {
       if (m.uuid == uuid) return m;
     }
     return null;
+  }
+
+  // ------------------------- справочники дневника -------------------------
+
+  /// Заводит или правит человека. Удалённый с тем же id оживает.
+  Future<void> savePerson(DiaryPerson p) async {
+    p
+      ..editedAt = DateTime.now()
+      ..deleted = false;
+    final i = _book.people.indexWhere((x) => x.id == p.id);
+    if (i >= 0) {
+      _book.people[i] = p;
+    } else {
+      _book.people.add(p);
+    }
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Убирает человека из справочника. В старых записях дневника он остаётся
+  /// именем в «с кем».
+  Future<void> deletePerson(String id) async {
+    final p = _book.person(id);
+    if (p == null) return;
+    p
+      ..deleted = true
+      ..editedAt = DateTime.now();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Человек из справочника, связанный с другом [friendId]. Нет такого —
+  /// заводится под именем друга [name].
+  DiaryPerson personForFriend(String friendId, String name) {
+    for (final p in _book.livePeople) {
+      if (p.friendId == friendId) return p;
+    }
+    final id = personIdFromFriend(friendId);
+    final old = _book.person(id);
+    if (old != null) {
+      old
+        ..deleted = false
+        ..friendId = friendId
+        ..editedAt = DateTime.now();
+      return old;
+    }
+    final p = DiaryPerson(
+        id: id,
+        name: name,
+        color: _book.people.length,
+        friendId: friendId,
+        editedAt: DateTime.now());
+    _book.people.add(p);
+    return p;
+  }
+
+  /// «Это тот же человек»: связывает человека с другом в Kadr.
+  Future<void> linkPersonToFriend(String personId, String friendId) async {
+    final p = _book.person(personId);
+    if (p == null) return;
+    p
+      ..friendId = friendId
+      ..notFriends.remove(friendId)
+      ..editedAt = DateTime.now();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// «Это другой человек»: Kadr больше не предлагает связать их.
+  Future<void> rejectFriendLink(String personId, String friendId) async {
+    final p = _book.person(personId);
+    if (p == null || p.notFriends.contains(friendId)) return;
+    p
+      ..notFriends.add(friendId)
+      ..editedAt = DateTime.now();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> savePlace(DiaryPlace p) async {
+    p
+      ..editedAt = DateTime.now()
+      ..deleted = false;
+    final i = _book.places.indexWhere((x) => x.id == p.id);
+    if (i >= 0) {
+      _book.places[i] = p;
+    } else {
+      _book.places.add(p);
+    }
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> deletePlace(String id) async {
+    final p = _book.place(id);
+    if (p == null) return;
+    p
+      ..deleted = true
+      ..editedAt = DateTime.now();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> saveMood(DiaryMood m) async {
+    m
+      ..editedAt = DateTime.now()
+      ..deleted = false;
+    final i = _book.moods.indexWhere((x) => x.emoji == m.emoji);
+    if (i >= 0) {
+      _book.moods[i] = m;
+    } else {
+      _book.moods.add(m);
+    }
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> deleteMood(String emoji) async {
+    final m = _book.mood(emoji);
+    if (m == null) return;
+    m
+      ..deleted = true
+      ..editedAt = DateTime.now();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Сколько раз в дневнике встречаются эмоции, люди и места, и когда в
+  /// последний раз смотрел с каждым человеком. Друг без человека в
+  /// справочнике считается под id [personIdFromFriend].
+  DiaryUsage diaryUsage() {
+    final u = DiaryUsage();
+    final byFriend = {
+      for (final p in _book.livePeople)
+        if (p.friendId != null) p.friendId!: p.id,
+    };
+    void add(DiaryEntry? d, DateTime? at) {
+      if (d == null) return;
+      for (final m in d.moods) {
+        u.moods[m] = (u.moods[m] ?? 0) + 1;
+      }
+      final people = {
+        ...d.personIds,
+        for (final f in d.friendIds) byFriend[f] ?? personIdFromFriend(f),
+      };
+      for (final id in people) {
+        u.people[id] = (u.people[id] ?? 0) + 1;
+        final last = u.lastWith[id];
+        if (at != null && (last == null || at.isAfter(last))) {
+          u.lastWith[id] = at;
+        }
+      }
+      if (d.place != null) u.places[d.place!] = (u.places[d.place!] ?? 0) + 1;
+    }
+
+    for (final m in _movies) {
+      for (final v in m.viewings) {
+        add(v.diary, v.date);
+      }
+    }
+    for (final s in _series) {
+      for (final e in s.episodes) {
+        add(e.diary, e.watchedAt);
+        for (final v in e.rewatchViews) {
+          add(v.diary, v.date);
+        }
+      }
+    }
+    return u;
   }
 
   // ------------------------------ списки ------------------------------
