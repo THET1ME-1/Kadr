@@ -92,6 +92,10 @@ class ListStats {
   double get progress => total == 0 ? 0 : seen / total;
 }
 
+/// Ширина постера в обложке, dp. Самая крупная ячейка — половина большой
+/// карточки карусели, около 140 dp: запаса хватает на чёткость.
+const double kCoverPosterWidth = 160;
+
 /// Обложка из постеров: сетка 2×2, каждый постер обрезан по ячейке.
 class ListCover extends StatelessWidget {
   final List<ListItem> items;
@@ -112,18 +116,20 @@ class ListCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final shown = items.take(4).toList();
+    // Постер всегда одного размера, в ячейку его вписывает FittedBox.
+    // Раньше постер брал ширину ячейки, а карусель меняет её каждый кадр:
+    // у картинки каждый кадр был новый размер декодирования, она пропадала
+    // до заглушки с буквами и грузилась заново — обложки мигали и тормозили.
     Widget cell(int i) => i < shown.length
         ? ClipRect(
-            child: LayoutBuilder(
-              builder: (context, box) => FittedBox(
-                fit: BoxFit.cover,
-                clipBehavior: Clip.hardEdge,
-                child: Poster(
-                  title: shown[i].title,
-                  url: shown[i].poster,
-                  width: box.maxWidth.isFinite ? box.maxWidth : 120,
-                  radius: 0,
-                ),
+            child: FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: Poster(
+                title: shown[i].title,
+                url: shown[i].poster,
+                width: kCoverPosterWidth,
+                radius: 0,
               ),
             ),
           )

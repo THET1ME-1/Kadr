@@ -7,6 +7,8 @@ import 'package:kadr/l10n/locale_controller.dart';
 import 'package:kadr/models/library_entry.dart';
 import 'package:kadr/screens/lists/list_detail_screen.dart';
 import 'package:kadr/screens/lists/list_edit_screen.dart';
+import 'package:kadr/screens/lists/list_items.dart';
+import 'package:kadr/widgets/poster.dart';
 import 'package:kadr/screens/lists_screen.dart';
 import 'package:kadr/services/movie_repository.dart';
 import 'package:kadr/theme/app_theme.dart';
@@ -118,6 +120,32 @@ void main() {
     await open(tester, const ListsScreen());
     expect(find.text('Марвел по порядку'), findsOneWidget);
     expect(find.textContaining('Посмотрено 2 из 4'), findsOneWidget);
+  });
+
+  // Сторож мигания обложек: карусель меняет ширину карточек на каждом кадре,
+  // и если постер обложки берёт эту ширину, у картинки каждый кадр новый
+  // размер декодирования — она пропадает до заглушки и грузится заново.
+  testWidgets('прокрутка карусели не меняет размер постеров обложек', (
+    tester,
+  ) async {
+    await open(tester, const ListsScreen());
+    Set<double> widths() => {
+      for (final p in tester.widgetList<Poster>(
+        find.descendant(
+          of: find.byType(ListCover),
+          matching: find.byType(Poster),
+        ),
+      ))
+        p.width,
+    };
+    final before = widths();
+    await tester.drag(find.byType(CarouselView), const Offset(-120, 0));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    final during = widths();
+    await tester.pumpAndSettle();
+    expect(before, hasLength(1), reason: 'у всех обложек один размер постера');
+    expect(during, before, reason: 'размер не следует за шириной карточки');
   });
 
   final screens = <String, Widget>{
