@@ -165,7 +165,11 @@ class _EmotionScreenState extends State<EmotionScreen>
                       children: [
                         for (final e in _sel)
                           InputChip(
-                            avatar: MoodAnimation(emoji: e, size: 22),
+                            avatar: MoodAnimation(
+                              emoji: e,
+                              size: 22,
+                              play: true,
+                            ),
                             label: Text(moodLabel(e)),
                             selected: true,
                             showCheckmark: false,

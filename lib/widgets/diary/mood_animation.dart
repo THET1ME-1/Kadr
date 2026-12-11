@@ -4,8 +4,10 @@ import 'package:lottie/lottie.dart';
 import '../../utils/diary_catalog.dart';
 
 /// Эмоция анимированным Noto Emoji (Google, CC BY 4.0). В покое — первый
-/// кадр, при [play] из false в true анимация проигрывается один раз.
-/// Эмодзи без анимации (свои эмоции) рисуется текстом.
+/// кадр, с [play] играет по кругу. Играет и выбранная заранее: раньше
+/// анимация запускалась только переключением, и эмоции, выбранные до
+/// открытия окна, стояли неподвижно. Эмодзи без анимации (свои эмоции)
+/// рисуется текстом.
 class MoodAnimation extends StatefulWidget {
   final String emoji;
   final double size;
@@ -25,14 +27,23 @@ class _MoodAnimationState extends State<MoodAnimation>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this);
 
+  /// Включает или гасит анимацию по [MoodAnimation.play]; до загрузки файла
+  /// длительности нет, тогда это сделает onLoaded.
+  void _sync() {
+    if (_c.duration == null) return;
+    if (widget.play) {
+      if (!_c.isAnimating) _c.repeat();
+    } else {
+      _c
+        ..stop()
+        ..value = 0;
+    }
+  }
+
   @override
   void didUpdateWidget(MoodAnimation old) {
     super.didUpdateWidget(old);
-    if (widget.play && !old.play && _c.duration != null) {
-      _c.forward(from: 0);
-    } else if (!widget.play && old.play) {
-      _c.value = 0;
-    }
+    if (widget.play != old.play) _sync();
   }
 
   @override
@@ -62,7 +73,10 @@ class _MoodAnimationState extends State<MoodAnimation>
         frameRate: FrameRate.max,
         // Файл не прочитался — текстом, а не пустым местом.
         errorBuilder: (_, _, _) => Center(child: fallback),
-        onLoaded: (comp) => _c.duration = comp.duration,
+        onLoaded: (comp) {
+          _c.duration = comp.duration;
+          _sync();
+        },
       ),
     );
   }
