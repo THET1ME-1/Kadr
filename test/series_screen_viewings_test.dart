@@ -53,7 +53,8 @@ MockClient _tmdb(int tvId) => MockClient((req) async {
 /// Сериал, у которого первый сезон досмотрен один раз, а пересмотр начат:
 /// первые две серии смотрели дважды, третью один раз. С [later] отмечены ещё
 /// две серии второго сезона.
-LibrarySeries _series(String id, int tvId, {bool later = false}) =>
+LibrarySeries _series(String id, int tvId,
+        {bool later = false, DateTime? rewatchAt}) =>
     LibrarySeries(
       tvShowId: id,
       title: 'Аркейн',
@@ -66,7 +67,10 @@ LibrarySeries _series(String id, int tvId, {bool later = false}) =>
             watchedAt: DateTime(2023, 5, 29, 13, n),
             score: 9.0 + n * 0.2,
             rewatchViews: [
-              if (n <= 2) Viewing(date: DateTime(2026, 8, 18, 20, n)),
+              if (n <= 2)
+                Viewing(
+                    date: rewatchAt?.add(Duration(minutes: n)) ??
+                        DateTime(2026, 8, 18, 20, n)),
             ],
           ),
         if (later)
@@ -77,7 +81,7 @@ LibrarySeries _series(String id, int tvId, {bool later = false}) =>
     );
 
 Future<MovieRepository> _open(WidgetTester tester, String id, int tvId,
-    {bool later = false}) async {
+    {bool later = false, DateTime? rewatchAt}) async {
   SharedPreferences.setMockInitialValues({});
   // Шире телефона: строка кнопок под шапкой рассчитана на настоящий шрифт,
   // а тестовый вдвое шире.
@@ -96,7 +100,8 @@ Future<MovieRepository> _open(WidgetTester tester, String id, int tvId,
   addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
   final repo = MovieRepository.instance;
   await tester.runAsync(() => repo.restoreFromSnapshot(
-      const [], [_series(id, tvId, later: later).toJson()]));
+      const [],
+      [_series(id, tvId, later: later, rewatchAt: rewatchAt).toJson()]));
   await http.runWithClient(
     () async {
       await tester.pumpWidget(MaterialApp(
@@ -146,6 +151,30 @@ void main() {
     // Просмотр закончен: кнопка предлагает следующий, полоса подводит итог.
     expect(find.text('Пересмотреть сезон'), findsOneWidget);
     expect(find.text('Сезон просмотрен 2 раза'), findsOneWidget);
+  });
+
+  testWidgets('«Закончить пересмотр» закрывает свежий пересмотр, «Вернуть» '
+      'открывает снова', (tester) async {
+    final recent = DateTime.now().subtract(const Duration(days: 2));
+    final repo = await _open(tester, 'arc8', 9108, rewatchAt: recent);
+    await tester.ensureVisible(find.text('Закончить пересмотр'));
+    await tester.tap(find.text('Закончить пересмотр'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(repo.seriesById('arc8')!.rewatchClosedAt, isNotNull);
+    expect(find.text('Закончить пересмотр'), findsNothing);
+    expect(find.text('Пересмотр закончен, открыт 1 сезон'), findsOneWidget);
+    await tester.tap(find.text('Вернуть'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(repo.seriesById('arc8')!.rewatchClosedAt, isNull);
+  });
+
+  testWidgets('давний пересмотр кнопки «Закончить» не даёт', (tester) async {
+    await _open(tester, 'arc9', 9109);
+    expect(find.text('Закончить пересмотр'), findsNothing);
   });
 
   testWidgets('галочка серии: тап спрашивает дату, удержание открывает '

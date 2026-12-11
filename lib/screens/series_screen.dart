@@ -282,14 +282,48 @@ class _SeriesScreenState extends State<SeriesScreen> {
       }
       await _repo.reconcileSeriesEpisodes(s.tvShowId, ordered);
     }
-    _season = await pickInitialSeason(
-      seasons: _seasons,
-      watched: s.episodes,
-      episodesOf: (n) => TmdbService.episodesOf(_tmdbId!, n),
-    );
+    _season = await _pickSeason();
     if (!mounted) return;
     await _loadSeason(_season!);
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// Сезон, на котором открыть экран: идущий пересмотр или край просмотра.
+  Future<int> _pickSeason() => pickInitialSeason(
+        seasons: _seasons,
+        watched: s.episodes,
+        episodesOf: (n) => TmdbService.episodesOf(_tmdbId!, n),
+        rewatchClosedAt: s.rewatchClosedAt,
+      );
+
+  /// «Закончить пересмотр»: экран уходит к краю просмотра, плашка с
+  /// «Вернуть» возвращает пересмотр и его сезон.
+  Future<void> _finishRewatch() async {
+    final before = s.rewatchClosedAt;
+    final season = _season;
+    HapticFeedback.selectionClick();
+    await _repo.setRewatchClosedAt(s.tvShowId, DateTime.now());
+    if (!mounted || _tmdbId == null) return;
+    final next = await _pickSeason();
+    if (!mounted) return;
+    if (next != _season) {
+      setState(() => _season = next);
+      await _loadSeason(next);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(undoSnackBar(
+        text: trf('rewatch_finished', {'n': next}),
+        label: tr('view_restore'),
+        onUndo: () async {
+          await _repo.setRewatchClosedAt(s.tvShowId, before);
+          if (mounted && season != null && season != _season) {
+            setState(() => _season = season);
+            await _loadSeason(season);
+          }
+        },
+      ));
   }
 
   /// Цикл с YouTube (макет «Циклы с YouTube», Э1): один сезон, выпуск —
@@ -1108,6 +1142,8 @@ class _SeriesScreenState extends State<SeriesScreen> {
     // Просмотр сезона считаем по ВЫШЕДШИМ сериям.
     final aired = eps.where(_aired).toList();
     final st = seasonPass(s, _season!, [for (final e in aired) e.number]);
+    final rewatching =
+        activeRewatch(s.episodes, closedAt: s.rewatchClosedAt) != null;
     // Кнопка называет следующий шаг: отметить сезон, досмотреть оставшиеся
     // серии идущего просмотра или начать пересмотр.
     final label = switch (st.action) {
@@ -1123,7 +1159,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
         children: [
           _seasonButtons(
               scheme, st, aired, label, st.action == SeasonAction.rewatch),
-          if (st.showsStrip) PassStrip(state: st),
+          // Пока идёт пересмотр, полоса с «Закончить» стоит у каждого уже
+          // просмотренного сезона: камера могла перейти к следующему.
+          if (st.showsStrip || (rewatching && st.completed >= 1))
+            PassStrip(
+              state: st,
+              onFinish: rewatching ? _finishRewatch : null,
+            ),
         ],
       ),
     );

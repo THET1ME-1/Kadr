@@ -1003,6 +1003,10 @@ class LibrarySeries with HasReview {
   /// вышла новая серия, чтобы плашка «Догнал» осталась в истории ленты.
   List<DateTime> caughtUpAt;
 
+  /// Когда человек нажал «Закончить пересмотр»: пересмотры не позже этого
+  /// момента экран сериала больше не держат на старом сезоне.
+  DateTime? rewatchClosedAt;
+
   /// Рецензии на сезон или диапазон сезонов. Рецензия на весь сериал
   /// остаётся в [review] и [reviewMeta]: так её видят старые версии.
   List<SeasonReview> seasonReviews;
@@ -1057,6 +1061,7 @@ class LibrarySeries with HasReview {
     this.year,
     this.air,
     List<DateTime>? caughtUpAt,
+    this.rewatchClosedAt,
     List<SeasonReview>? seasonReviews,
     this.scoreSource = SeriesScoreSource.episodes,
     this.scoreSourceAt,
@@ -1246,6 +1251,9 @@ class LibrarySeries with HasReview {
         for (final d in (j['caughtUpAt'] as List? ?? []))
           ?DateTime.tryParse('$d'),
       ],
+      rewatchClosedAt: j['rewatchClosedAt'] == null
+          ? null
+          : DateTime.tryParse('${j['rewatchClosedAt']}'),
       seasonReviews: [
         for (final p in (j['seasonReviews'] as List? ?? []))
           if (p is Map<String, dynamic>) SeasonReview.fromJson(p),
@@ -1289,6 +1297,8 @@ class LibrarySeries with HasReview {
         if (air != null) 'air': air!.toJson(),
         if (caughtUpAt.isNotEmpty)
           'caughtUpAt': [for (final d in caughtUpAt) d.toIso8601String()],
+        if (rewatchClosedAt != null)
+          'rewatchClosedAt': rewatchClosedAt!.toIso8601String(),
         if (seasonReviews.isNotEmpty)
           'seasonReviews': [for (final p in seasonReviews) p.toJson()],
         if (scoreSource != SeriesScoreSource.episodes)

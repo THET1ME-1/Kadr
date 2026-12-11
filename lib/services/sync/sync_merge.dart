@@ -395,6 +395,12 @@ LibrarySeries _mergeSeries(LibrarySeries a, LibrarySeries b) {
     scoreSource: _newerSource(a, b).scoreSource,
     scoreSourceAt: _newerSource(a, b).scoreSourceAt,
     caughtUpAt: {...a.caughtUpAt, ...b.caughtUpAt}.toList()..sort(),
+    // «Закончить пересмотр» — побеждает более позднее нажатие.
+    rewatchClosedAt: a.rewatchClosedAt == null ||
+            (b.rewatchClosedAt != null &&
+                b.rewatchClosedAt!.isAfter(a.rewatchClosedAt!))
+        ? b.rewatchClosedAt
+        : a.rewatchClosedAt,
     score: a.score ?? b.score,
     review: _pickReview(a, b).review,
     reviewMeta: _pickReview(a, b).reviewMeta?.copy(),

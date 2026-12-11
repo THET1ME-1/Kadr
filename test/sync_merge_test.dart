@@ -180,6 +180,25 @@ void main() {
       ]);
     });
 
+    test('«Закончить пересмотр» при слиянии берёт позднее нажатие', () {
+      final local = {
+        'series': [
+          {...series('s1'), 'rewatchClosedAt': '2026-10-01T00:00:00.000'}
+        ]
+      };
+      final remote = {
+        'series': [
+          {...series('s1'), 'rewatchClosedAt': '2026-11-01T00:00:00.000'}
+        ]
+      };
+      for (final pair in [(local, remote), (remote, local)]) {
+        final s = (mergeSnapshots(pair.$1, pair.$2, SyncStats())['series']
+                as List)
+            .single as Map;
+        expect(s['rewatchClosedAt'], '2026-11-01T00:00:00.000');
+      }
+    });
+
     test('дата добавления сериала при слиянии берётся ранняя', () {
       final local = {
         'series': [

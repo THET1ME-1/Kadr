@@ -2735,6 +2735,11 @@ const Map<String, Map<String, String>> _strings = {
     'en': 'Season watched {n} times',
   },
   'pass_last': {'ru': 'в последний раз {dates}', 'en': 'last time {dates}'},
+  'rewatch_finish': {'ru': 'Закончить пересмотр', 'en': 'Finish rewatch'},
+  'rewatch_finished': {
+    'ru': 'Пересмотр закончен, открыт {n} сезон',
+    'en': 'Rewatch finished, season {n} is open',
+  },
   'view_title_episode': {'ru': 'Просмотр серии', 'en': 'Episode viewing'},
   'view_when': {'ru': 'Когда', 'en': 'When'},
   'view_undated': {'ru': 'Без даты', 'en': 'No date'},

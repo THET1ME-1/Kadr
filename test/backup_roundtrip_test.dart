@@ -110,6 +110,7 @@ void main() {
           checkedAt: later,
         ),
         caughtUpAt: [later],
+        rewatchClosedAt: later,
         seasonReviews: [
           SeasonReview(
             id: 'sr-1',
@@ -201,7 +202,8 @@ void main() {
       'сериал': [
         'tvShowId', 'title', 'ruTitle', 'titleLang', 'episodes', 'addedAt',
         'favorite', 'watchlist', 'dropped', 'finished', 'totalEpisodes',
-        'year', 'air', 'caughtUpAt', 'seasonReviews', 'scoreSource',
+        'year', 'air', 'caughtUpAt', 'rewatchClosedAt', 'seasonReviews',
+        'scoreSource',
         'scoreSourceAt', 'score', 'review', 'reviewMeta', 'kinopoiskId',
         'tmdbId', 'tvdbId', 'imdbId', 'kpRating', 'enrichTried', 'posterUrl',
         'posterFile', //

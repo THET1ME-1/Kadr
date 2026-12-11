@@ -13,7 +13,10 @@ import '../../utils/season_pass.dart';
 /// просмотра ход виден на таблетке сезона.
 class PassStrip extends StatelessWidget {
   final SeasonPassState state;
-  const PassStrip({super.key, required this.state});
+
+  /// «Закончить пересмотр» на всю ширину полосы; null — кнопки нет.
+  final VoidCallback? onFinish;
+  const PassStrip({super.key, required this.state, this.onFinish});
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +109,16 @@ class PassStrip extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+          if (onFinish != null)
+            FilledButton(
+              onPressed: onFinish,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+                backgroundColor: fg,
+                foregroundColor: scheme.tertiaryContainer,
+              ),
+              child: Text(tr('rewatch_finish')),
             ),
         ],
       ),

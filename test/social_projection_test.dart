@@ -186,6 +186,7 @@ void main() {
                 ),
               ],
               caughtUpAt: [rewatched],
+              rewatchClosedAt: edited,
               scoreSource: SeriesScoreSource.reviews,
               scoreSourceAt: edited,
             ).toJson(),

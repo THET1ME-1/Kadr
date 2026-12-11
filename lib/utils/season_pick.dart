@@ -7,7 +7,7 @@ import 'series_finale.dart' show kRunGapDays;
 
 /// Сезон, который человек смотрит сейчас.
 ///
-/// Идёт пересмотр ([_activeRewatch]) — сезон последней пересмотренной серии,
+/// Идёт пересмотр ([activeRewatch]) — сезон последней пересмотренной серии,
 /// а если она последняя вышедшая в сезоне, то следующий: пропуски внутри
 /// пересмотра камеру не держат. Иначе отправная точка — сезон последней
 /// впервые отмеченной серии: самой свежей по дате, а если дат нет, самой
@@ -18,17 +18,20 @@ import 'series_finale.dart' show kRunGapDays;
 /// [seasons] — сезоны в порядке номеров, непустой список (в том виде, в каком
 /// их показывает экран: без спецвыпусков и не начавших выходить).
 /// [episodesOf] отдаёт серии сезона из TMDB. Пустой ответ значит «не знаем»,
-/// и такой сезон досмотренным не считается.
+/// и такой сезон досмотренным не считается. [rewatchClosedAt] — когда человек
+/// нажал «Закончить пересмотр» ([LibrarySeries.rewatchClosedAt]).
 Future<int> pickInitialSeason({
   required List<TmdbSeason> seasons,
   required List<Episode> watched,
   required Future<List<TmdbEpisode>> Function(int season) episodesOf,
   DateTime? now,
+  DateTime? rewatchClosedAt,
 }) async {
   final numbers = [for (final s in seasons) s.number];
   final at = now ?? DateTime.now();
 
-  final rewatch = _activeRewatch(watched, numbers.toSet(), at);
+  final rewatch = activeRewatch(watched,
+      shown: numbers.toSet(), now: at, closedAt: rewatchClosedAt);
   if (rewatch != null) {
     final i = numbers.indexOf(rewatch.season);
     final aired = [
@@ -57,12 +60,21 @@ Future<int> pickInitialSeason({
 /// самый свежий из них позже всех первых просмотров (новая серия впервые
 /// возвращает камеру к краю) и не старше [kRunGapDays]: брошенный пересмотр
 /// перестаёт держать камеру сам, как перерыв делит заходы в статистике.
-({int season, int number})? _activeRewatch(
-    List<Episode> watched, Set<int> shown, DateTime now) {
+/// Просмотры не позже [closedAt] («Закончить пересмотр») не в счёт.
+/// [shown] — сезоны, которые показывает экран; null — все.
+({int season, int number})? activeRewatch(
+  List<Episode> watched, {
+  Set<int>? shown,
+  DateTime? now,
+  DateTime? closedAt,
+}) {
+  final at = now ?? DateTime.now();
   DateTime? firstLatest;
   ({int season, int number, DateTime at})? best;
   for (final e in watched) {
-    if (e.season == null || e.number == null || !shown.contains(e.season)) {
+    if (e.season == null ||
+        e.number == null ||
+        (shown != null && !shown.contains(e.season))) {
       continue;
     }
     final views = e.orderedViews;
@@ -72,7 +84,7 @@ Future<int> pickInitialSeason({
     }
     for (final v in views.skip(1)) {
       final d = v.date;
-      if (d == null) continue;
+      if (d == null || (closedAt != null && !d.isAfter(closedAt))) continue;
       if (best == null ||
           d.isAfter(best.at) ||
           (d == best.at &&
@@ -84,7 +96,7 @@ Future<int> pickInitialSeason({
   }
   if (best == null) return null;
   if (firstLatest != null && !best.at.isAfter(firstLatest)) return null;
-  if (now.difference(best.at).inDays > kRunGapDays) return null;
+  if (at.difference(best.at).inDays > kRunGapDays) return null;
   return (season: best.season, number: best.number);
 }
 

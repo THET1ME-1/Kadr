@@ -186,6 +186,31 @@ void main() {
       expect(await pick3(w), 3);
     });
 
+    test('закрытый пересмотр камеру не держит, новый после закрытия держит',
+        () async {
+      final w = watchedOnce();
+      again(w, 1, 1, DateTime(2026, 9, 10));
+      again(w, 1, 2, DateTime(2026, 9, 11));
+      Future<int> pickClosed(DateTime closed) => pickInitialSeason(
+            seasons: seasons(const [3, 3, 3]),
+            watched: w,
+            episodesOf: tmdb(three),
+            now: now,
+            rewatchClosedAt: closed,
+          );
+      expect(await pickClosed(DateTime(2026, 9, 12)), 3);
+      again(w, 2, 1, DateTime(2026, 9, 13));
+      expect(await pickClosed(DateTime(2026, 9, 12)), 2);
+    });
+
+    test('activeRewatch называет серию идущего пересмотра', () {
+      final w = watchedOnce();
+      again(w, 1, 2, DateTime(2026, 9, 11));
+      expect(activeRewatch(w, now: now), (season: 1, number: 2));
+      expect(
+          activeRewatch(w, now: now, closedAt: DateTime(2026, 9, 11)), isNull);
+    });
+
     test('первый просмотр без даты и повтор с датой — это пересмотр',
         () async {
       final w = [

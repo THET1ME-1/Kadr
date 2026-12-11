@@ -605,8 +605,11 @@ class MovieRepository extends ChangeNotifier {
 
     void stripSeries(Map s) {
       if (hideRatings) s['score'] = null;
-      // Когда выбрали источник оценки, нужно только синхронизации.
-      s.remove('scoreSourceAt');
+      // Когда выбрали источник оценки и закончили пересмотр, нужно только
+      // синхронизации.
+      s
+        ..remove('scoreSourceAt')
+        ..remove('rewatchClosedAt');
       final parts = (s['seasonReviews'] as List? ?? []);
       for (var i = 0; i < parts.length; i++) {
         (parts[i] as Map)['id'] = 'r${i + 1}';
@@ -1774,6 +1777,16 @@ class MovieRepository extends ChangeNotifier {
     final s = seriesById(id);
     if (s == null || year == null || s.year != null) return;
     s.year = year;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// «Закончить пересмотр»: [at] — момент нажатия, null возвращает пересмотр
+  /// (кнопка «Вернуть»).
+  Future<void> setRewatchClosedAt(String id, DateTime? at) async {
+    final s = seriesById(id);
+    if (s == null) return;
+    s.rewatchClosedAt = at;
     notifyListeners();
     await _persist();
   }
