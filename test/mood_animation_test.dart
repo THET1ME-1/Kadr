@@ -19,6 +19,9 @@ void main() {
   testWidgets('выбранная заранее эмоция сразу играет', (tester) async {
     await load(tester, const MoodAnimation(emoji: '🔥', play: true));
     expect(tester.hasRunningAnimations, isTrue);
+    // Отыграла свои круги и замерла: экран успокаивается.
+    await tester.pumpAndSettle();
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
   testWidgets('невыбранная стоит, выбор её оживляет, снятие гасит', (

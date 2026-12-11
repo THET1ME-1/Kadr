@@ -4,10 +4,15 @@ import 'package:lottie/lottie.dart';
 import '../../utils/diary_catalog.dart';
 
 /// Эмоция анимированным Noto Emoji (Google, CC BY 4.0). В покое — первый
-/// кадр, с [play] играет по кругу. Играет и выбранная заранее: раньше
-/// анимация запускалась только переключением, и эмоции, выбранные до
-/// открытия окна, стояли неподвижно. Эмодзи без анимации (свои эмоции)
+/// кадр. С [play] оживает при появлении и при выборе, играет [kMoodPlays]
+/// раза и замирает. Играет и выбранная заранее: раньше анимация
+/// запускалась только переключением, и эмоции, выбранные до открытия окна,
+/// стояли неподвижно. Бесконечный круг не берём: отвлекает, тратит батарею
+/// и не даёт экрану успокоиться. Эмодзи без анимации (свои эмоции)
 /// рисуется текстом.
+/// Сколько раз выбранная эмоция проигрывается, прежде чем замереть.
+const int kMoodPlays = 3;
+
 class MoodAnimation extends StatefulWidget {
   final String emoji;
   final double size;
@@ -25,15 +30,30 @@ class MoodAnimation extends StatefulWidget {
 
 class _MoodAnimationState extends State<MoodAnimation>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this);
+  late final AnimationController _c = AnimationController(vsync: this)
+    ..addStatusListener(_onStatus);
+  var _left = 0;
 
-  /// Включает или гасит анимацию по [MoodAnimation.play]; до загрузки файла
-  /// длительности нет, тогда это сделает onLoaded.
+  /// Круг доигран: следующий или остановка в покое.
+  void _onStatus(AnimationStatus s) {
+    if (s != AnimationStatus.completed) return;
+    _left--;
+    if (_left > 0) {
+      _c.forward(from: 0);
+    } else {
+      _c.value = 0;
+    }
+  }
+
+  /// Запускает или гасит анимацию по [MoodAnimation.play]; до загрузки
+  /// файла длительности нет, тогда это сделает onLoaded.
   void _sync() {
     if (_c.duration == null) return;
     if (widget.play) {
-      if (!_c.isAnimating) _c.repeat();
+      _left = kMoodPlays;
+      _c.forward(from: 0);
     } else {
+      _left = 0;
       _c
         ..stop()
         ..value = 0;
