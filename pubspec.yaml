@@ -2,7 +2,7 @@ name: kadr
 description: "Kadr — трекер просмотренных фильмов и сериалов. Material 3 Expressive."
 publish_to: 'none'
 
-version: 0.33.1+92
+version: 0.33.2+93
 
 environment:
   sdk: ^3.11.5
