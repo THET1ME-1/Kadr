@@ -118,4 +118,11 @@ void main() {
         .fold<int>(0, (n, x) => n + x.count);
     expect(datedEvents, 1);
   });
+
+  test('пересмотр поднимает сериал по свежести (lastWatch)', () {
+    final e = Episode(season: 1, number: 1, watchedAt: DateTime(2025, 1, 1))
+      ..rewatchViews.add(Viewing(date: DateTime(2026, 9, 1)));
+    final s = LibrarySeries(tvShowId: 'lw', title: 'T')..episodes.add(e);
+    expect(s.lastWatch, DateTime(2026, 9, 1));
+  });
 }

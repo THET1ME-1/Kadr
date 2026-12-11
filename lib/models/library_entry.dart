@@ -1137,12 +1137,15 @@ class LibrarySeries with HasReview {
     return (sum / seasons.length * 10).round() / 10;
   }
 
+  /// Самый свежий просмотр любой серии, пересмотры тоже: по нему сериал
+  /// встаёт в «Сейчас смотрю» и «Просмотренные сериалы».
   DateTime? get lastWatch {
     DateTime? best;
     for (final e in episodes) {
-      final d = e.watchedAt;
-      if (d == null) continue;
-      if (best == null || d.isAfter(best)) best = d;
+      for (final d in [e.watchedAt, for (final v in e.rewatchViews) v.date]) {
+        if (d == null) continue;
+        if (best == null || d.isAfter(best)) best = d;
+      }
     }
     return best;
   }

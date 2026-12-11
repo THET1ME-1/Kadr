@@ -107,4 +107,93 @@ void main() {
   test('ничего не смотрел — первый сезон', () async {
     expect(await pick(const []), 1);
   });
+
+  // Пересмотр: камера идёт за последней пересмотренной серией, а не за
+  // первым просмотром. Сериал из трёх сезонов досмотрен в августе.
+  group('пересмотр', () {
+    final three = {
+      1: [past, past, past],
+      2: [past, past, past],
+      3: [past, past, past],
+    };
+
+    // Все серии посмотрены один раз, в августе.
+    List<Episode> watchedOnce() => [
+          for (var se = 1; se <= 3; se++)
+            for (var n = 1; n <= 3; n++)
+              ep(se, n, DateTime(2026, 8, se * 3 + n)),
+        ];
+
+    // Повтор серии [season]x[number] датой [at].
+    void again(List<Episode> list, int season, int number, DateTime at) {
+      list
+          .firstWhere((e) => e.season == season && e.number == number)
+          .rewatchViews
+          .add(Viewing(date: at));
+    }
+
+    Future<int> pick3(List<Episode> watched) => pickInitialSeason(
+          seasons: seasons(const [3, 3, 3]),
+          watched: watched,
+          episodesOf: tmdb(three),
+          now: now,
+        );
+
+    test('пересматриваю первый сезон — открывается первый', () async {
+      final w = watchedOnce();
+      again(w, 1, 1, DateTime(2026, 9, 10));
+      again(w, 1, 2, DateTime(2026, 9, 11));
+      expect(await pick3(w), 1);
+    });
+
+    test('пересмотр с пропусками идёт за последней серией', () async {
+      final w = watchedOnce();
+      again(w, 1, 1, DateTime(2026, 9, 8));
+      again(w, 2, 2, DateTime(2026, 9, 10));
+      expect(await pick3(w), 2);
+    });
+
+    test('пересмотрел последнюю серию сезона — открывается следующий',
+        () async {
+      final w = watchedOnce();
+      again(w, 1, 1, DateTime(2026, 9, 8));
+      again(w, 1, 3, DateTime(2026, 9, 10));
+      expect(await pick3(w), 2);
+    });
+
+    test('новая серия впервые после пересмотра возвращает к краю', () async {
+      final w = [
+        for (var se = 1; se <= 2; se++)
+          for (var n = 1; n <= 3; n++) ep(se, n, DateTime(2026, 8, se * 3 + n)),
+        ep(3, 1, DateTime(2026, 9, 12)),
+      ];
+      again(w, 1, 1, DateTime(2026, 9, 10));
+      expect(await pick3(w), 3);
+    });
+
+    test('заброшенный больше 60 дней пересмотр не держит камеру', () async {
+      final w = [
+        for (var se = 1; se <= 3; se++)
+          for (var n = 1; n <= 3; n++) ep(se, n, DateTime(2026, 3, se * 3 + n)),
+      ];
+      again(w, 1, 2, DateTime(2026, 6, 1));
+      expect(await pick3(w), 3);
+    });
+
+    test('повтор без даты пересмотром не считается', () async {
+      final w = watchedOnce();
+      w.first.rewatchViews.add(Viewing());
+      expect(await pick3(w), 3);
+    });
+
+    test('первый просмотр без даты и повтор с датой — это пересмотр',
+        () async {
+      final w = [
+        for (var se = 1; se <= 3; se++)
+          for (var n = 1; n <= 3; n++) ep(se, n),
+      ];
+      again(w, 2, 1, DateTime(2026, 9, 10));
+      expect(await pick3(w), 2);
+    });
+  });
 }

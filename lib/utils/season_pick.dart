@@ -3,14 +3,17 @@ library;
 
 import '../models/library_entry.dart';
 import '../services/tmdb_service.dart';
+import 'series_finale.dart' show kRunGapDays;
 
 /// Сезон, который человек смотрит сейчас.
 ///
-/// Отправная точка — сезон последней отмеченной серии: самой свежей по дате,
-/// а если дат нет, самой дальней по порядку. Пока в этом сезоне досмотрены все
-/// вышедшие серии, берётся следующий: человек досмотрел сезон и ждёт
-/// продолжения, а не того же сезона с зелёными галочками. Раньше экран
-/// переходил дальше, только когда отмечена первая серия нового сезона.
+/// Идёт пересмотр ([_activeRewatch]) — сезон последней пересмотренной серии,
+/// а если она последняя вышедшая в сезоне, то следующий: пропуски внутри
+/// пересмотра камеру не держат. Иначе отправная точка — сезон последней
+/// впервые отмеченной серии: самой свежей по дате, а если дат нет, самой
+/// дальней по порядку. Пока в этом сезоне досмотрены все вышедшие серии,
+/// берётся следующий: человек досмотрел сезон и ждёт продолжения, а не того же
+/// сезона с зелёными галочками.
 ///
 /// [seasons] — сезоны в порядке номеров, непустой список (в том виде, в каком
 /// их показывает экран: без спецвыпусков и не начавших выходить).
@@ -23,16 +26,66 @@ Future<int> pickInitialSeason({
   DateTime? now,
 }) async {
   final numbers = [for (final s in seasons) s.number];
+  final at = now ?? DateTime.now();
+
+  final rewatch = _activeRewatch(watched, numbers.toSet(), at);
+  if (rewatch != null) {
+    final i = numbers.indexOf(rewatch.season);
+    final aired = [
+      for (final e in await episodesOf(rewatch.season))
+        if (_airedBy(e, at)) e.number,
+    ];
+    final seasonEnd = aired.isNotEmpty &&
+        aired.every((n) => n <= rewatch.number);
+    return seasonEnd && i + 1 < numbers.length ? numbers[i + 1] : numbers[i];
+  }
+
   final last = _lastWatched(watched, numbers.toSet());
   if (last == null) return numbers.first;
 
-  final at = now ?? DateTime.now();
   var i = numbers.indexOf(last);
   while (i + 1 < numbers.length &&
       _finished(numbers[i], await episodesOf(numbers[i]), watched, at)) {
     i++;
   }
   return numbers[i];
+}
+
+/// Серия, на которой стоит идущий пересмотр, или null.
+///
+/// Пересмотр — любой просмотр серии после её первого, с датой. Он идёт, пока
+/// самый свежий из них позже всех первых просмотров (новая серия впервые
+/// возвращает камеру к краю) и не старше [kRunGapDays]: брошенный пересмотр
+/// перестаёт держать камеру сам, как перерыв делит заходы в статистике.
+({int season, int number})? _activeRewatch(
+    List<Episode> watched, Set<int> shown, DateTime now) {
+  DateTime? firstLatest;
+  ({int season, int number, DateTime at})? best;
+  for (final e in watched) {
+    if (e.season == null || e.number == null || !shown.contains(e.season)) {
+      continue;
+    }
+    final views = e.orderedViews;
+    final first = views.first.date;
+    if (first != null && (firstLatest == null || first.isAfter(firstLatest))) {
+      firstLatest = first;
+    }
+    for (final v in views.skip(1)) {
+      final d = v.date;
+      if (d == null) continue;
+      if (best == null ||
+          d.isAfter(best.at) ||
+          (d == best.at &&
+              (e.season! > best.season ||
+                  (e.season == best.season && e.number! > best.number)))) {
+        best = (season: e.season!, number: e.number!, at: d);
+      }
+    }
+  }
+  if (best == null) return null;
+  if (firstLatest != null && !best.at.isAfter(firstLatest)) return null;
+  if (now.difference(best.at).inDays > kRunGapDays) return null;
+  return (season: best.season, number: best.number);
 }
 
 /// Сезон последней отмеченной серии среди показываемых сезонов.
