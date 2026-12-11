@@ -10,6 +10,7 @@ import '../../widgets/undo_snack.dart';
 import 'list_edit_screen.dart';
 import 'list_items.dart';
 import 'list_picker_sheet.dart';
+import '../when_watched_sheet.dart';
 
 enum _Filter { all, unseen, seen }
 
@@ -185,6 +186,14 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                 'list_act_other',
                 () => showListPicker(context, it.ref),
               ),
+              // Отметка фильма тем же окном, что в карточке. У сериала
+              // просмотр отмечается сериями, на его экране.
+              if (it.movie != null)
+                act(
+                  Icons.check_rounded,
+                  'mark_watched',
+                  () => showWhenWatchedSheet(context, it.movie!),
+                ),
               if (_own)
                 act(
                   Icons.remove_circle_outline_rounded,
@@ -239,12 +248,30 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                 pinned: true,
                 expandedHeight: all.isEmpty ? null : 200,
                 title: _reorder ? Text(tr('list_reorder')) : null,
+                // Значки поверх постеров — в тональных кружках, иначе
+                // теряются на светлых кадрах.
+                actionsIconTheme: IconThemeData(
+                  color: scheme.onSecondaryContainer,
+                ),
+                leading: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: IconButton.filledTonal(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).backButtonTooltip,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                ),
                 actions: [
                   if (all.isNotEmpty && !_reorder)
                     PopupMenuButton<_Sort>(
                       tooltip: tr('list_sort_own'),
                       initialValue: _sort,
                       onSelected: (s) => setState(() => _sort = s),
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.secondaryContainer,
+                      ),
                       icon: const Icon(Icons.swap_vert_rounded),
                       itemBuilder: (_) => [
                         for (final (s, key) in [
@@ -264,6 +291,9 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     )
                   else if (_own)
                     PopupMenuButton<String>(
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.secondaryContainer,
+                      ),
                       onSelected: (v) async {
                         switch (v) {
                           case 'edit':

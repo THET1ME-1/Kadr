@@ -330,8 +330,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final season = _season;
     HapticFeedback.selectionClick();
     await _repo.setRewatchClosedAt(s.tvShowId, DateTime.now());
-    if (!mounted || _tmdbId == null) return;
-    final next = await _pickSeason();
+    if (!mounted) return;
+    // Без TMDB структуры сезонов нет: сезон не меняем, но «Вернуть» даём.
+    final next = _tmdbId == null ? (_season ?? 1) : await _pickSeason();
     if (!mounted) return;
     if (next != _season) {
       setState(() => _season = next);
@@ -534,9 +535,6 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 onSelected: (v) {
                   if (v == 'stats') _openStats();
                   if (v == 'grid') _shareGrid();
-                  if (v == 'lists') {
-                    showListPicker(context, seriesRef(s.tvShowId));
-                  }
                   if (v == 'delete') _deleteSeriesFromBase();
                   if (v == 'yt_list') openYouTube(s.youtube!.url);
                   if (v == 'yt_notify') {
@@ -590,20 +588,6 @@ class _SeriesScreenState extends State<SeriesScreen> {
                         ),
                         const SizedBox(width: 10),
                         Text(tr('grid_share')),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'lists',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.playlist_add_rounded,
-                          size: 20,
-                          color: scheme.primary,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(tr('manage_lists')),
                       ],
                     ),
                   ),
@@ -1185,6 +1169,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
           onPressed: _toggleWatchlist,
           child: const Icon(Icons.bookmark_rounded),
         ),
+      // Списки теперь хранят и сериалы: вход тот же, что у фильма.
+      ActionGroupButton.icon(
+        tooltip: tr('manage_lists'),
+        active: _repo.listsForRef(seriesRef(s.tvShowId)).isNotEmpty,
+        onPressed: () => showListPicker(context, seriesRef(s.tvShowId)),
+        child: const Icon(Icons.playlist_add_rounded),
+      ),
       ActionGroupButton.icon(
         tooltip: tr(s.dropped ? 'in_dropped' : 'mark_dropped'),
         active: s.dropped,

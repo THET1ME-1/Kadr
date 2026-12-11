@@ -9,14 +9,22 @@ import '../../widgets/poster.dart';
 import 'list_items.dart';
 
 /// Новый список или правка: название и описание. Возвращает список.
-Future<MovieList?> openListEdit(BuildContext context, {MovieList? list}) =>
-    Navigator.of(context).push<MovieList>(
-      MaterialPageRoute(builder: (_) => ListEditScreen(list: list)),
-    );
+/// С [shared] — имя совместного списка: он живёт на сервере, здесь ничего
+/// не сохраняется, экран только возвращает имя в [MovieList.name].
+Future<MovieList?> openListEdit(
+  BuildContext context, {
+  MovieList? list,
+  bool shared = false,
+}) => Navigator.of(context).push<MovieList>(
+  MaterialPageRoute(
+    builder: (_) => ListEditScreen(list: list, shared: shared),
+  ),
+);
 
 class ListEditScreen extends StatefulWidget {
   final MovieList? list;
-  const ListEditScreen({super.key, this.list});
+  final bool shared;
+  const ListEditScreen({super.key, this.list, this.shared = false});
 
   @override
   State<ListEditScreen> createState() => _ListEditScreenState();
@@ -45,6 +53,10 @@ class _ListEditScreenState extends State<ListEditScreen> {
     final repo = MovieRepository.instance;
     final name = _name.text.trim();
     if (name.isEmpty) return;
+    if (widget.shared) {
+      Navigator.of(context).pop(MovieList(name: name));
+      return;
+    }
     MovieList l;
     if (widget.list == null) {
       l = await repo.createList(name, description: _desc.text);
@@ -64,25 +76,47 @@ class _ListEditScreenState extends State<ListEditScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const CloseButton(),
-        title: FitText(tr(widget.list == null ? 'create_list' : 'list_edit')),
+        title: FitText(
+          tr(
+            widget.shared
+                ? 'sl_create'
+                : widget.list == null
+                ? 'create_list'
+                : 'list_edit',
+          ),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          if (widget.shared) ...[
+            Text(
+              tr('sl_create_hint'),
+              style: TextStyle(
+                fontFamily: AppTheme.bodyFont,
+                fontSize: 13.5,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           TextField(
             controller: _name,
             autofocus: widget.list == null,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(labelText: tr('list_name')),
           ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _desc,
-            minLines: 2,
-            maxLines: 5,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(labelText: tr('list_desc')),
-          ),
+          // Описание совместного списка сервер не хранит.
+          if (!widget.shared) ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: _desc,
+              minLines: 2,
+              maxLines: 5,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: tr('list_desc')),
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: SafeArea(

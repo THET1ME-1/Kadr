@@ -45,15 +45,24 @@ class ListItem {
 }
 
 /// Позиции по ссылкам; то, чего уже нет в библиотеке, пропускается.
+///
+/// Словари строятся один раз на вызов: поиск `byUuid` перебирает всю
+/// библиотеку, и на «Просмотренных фильмах» (тысяча с лишним позиций)
+/// перебор на каждую позицию тормозил каждую перерисовку.
 List<ListItem> resolveItems(Iterable<String> refs) {
   final repo = MovieRepository.instance;
-  return [
-    for (final r in refs)
-      if (r.startsWith('m:') && repo.byUuid(r.substring(2)) != null)
-        ListItem(r, movie: repo.byUuid(r.substring(2)))
-      else if (r.startsWith('s:') && repo.seriesById(r.substring(2)) != null)
-        ListItem(r, series: repo.seriesById(r.substring(2))),
-  ];
+  final movies = {for (final m in repo.movies) m.uuid: m};
+  final series = {for (final s in repo.series) s.tvShowId: s};
+  final out = <ListItem>[];
+  for (final r in refs) {
+    final id = r.substring(2);
+    if (r.startsWith('m:') && movies[id] != null) {
+      out.add(ListItem(r, movie: movies[id]));
+    } else if (r.startsWith('s:') && series[id] != null) {
+      out.add(ListItem(r, series: series[id]));
+    }
+  }
+  return out;
 }
 
 /// Итоги списка: сколько посмотрено, средняя оценка, сколько часов осталось.

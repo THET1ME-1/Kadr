@@ -174,9 +174,46 @@ class _PlaceEditScreenState extends State<PlaceEditScreen> {
             ),
         ],
       ),
+      // Как «Новый человек»: сверху само место крупно, под ним имя и одна
+      // строка значков с прокруткой вбок — без стены плиток в три ряда.
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              width: 104,
+              height: 104,
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(32),
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: Icon(
+                  kPlaceIcons[_icon] ?? Icons.place_rounded,
+                  key: ValueKey(_icon),
+                  size: 48,
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            name.isEmpty ? tr('place_new') : name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTheme.displayFont,
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              color: name.isEmpty ? scheme.onSurfaceVariant : scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 24),
           TextField(
             controller: _name,
             autofocus: widget.place == null,
@@ -186,51 +223,16 @@ class _PlaceEditScreenState extends State<PlaceEditScreen> {
           const SizedBox(height: 22),
           Text(tr('place_icon'), style: label()),
           const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, box) {
-              final cols = (box.maxWidth / 64).floor().clamp(5, 10);
-              return GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: cols,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                children: [
-                  for (final e in kPlaceIcons.entries)
-                    Material(
-                      color: e.key == _icon
-                          ? scheme.secondaryContainer
-                          : scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(18),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => setState(() => _icon = e.key),
-                        child: Icon(
-                          e.value,
-                          color: e.key == _icon
-                              ? scheme.onSecondaryContainer
-                              : scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 22),
-          Text(tr('place_preview'), style: label()),
-          const SizedBox(height: 10),
           DiaryRow(
-            height: 44,
+            height: 60,
+            spacing: 10,
             children: [
-              DiaryChip(
-                icon: kPlaceIcons[_icon],
-                label: name.isEmpty ? tr('diary_add_place') : name,
-                selected: true,
-                onTap: () {},
-              ),
-              for (final p in kBuiltinPlaces.take(2))
-                DiaryChip(icon: p.icon, label: tr(p.labelKey), onTap: () {}),
+              for (final e in kPlaceIcons.entries)
+                _IconPick(
+                  icon: e.value,
+                  selected: e.key == _icon,
+                  onTap: () => setState(() => _icon = e.key),
+                ),
             ],
           ),
         ],
@@ -241,6 +243,43 @@ class _PlaceEditScreenState extends State<PlaceEditScreen> {
           onPressed: name.isEmpty ? null : _save,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
           child: Text(tr('save')),
+        ),
+      ),
+    );
+  }
+}
+
+/// Значок места в строке выбора: круг, выбранный залит акцентом.
+class _IconPick extends StatelessWidget {
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  const _IconPick({
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? scheme.primary : scheme.surfaceContainerHigh,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: Icon(
+              icon,
+              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+            ),
+          ),
         ),
       ),
     );

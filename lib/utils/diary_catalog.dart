@@ -602,7 +602,9 @@ const List<BuiltinPlace> kBuiltinPlaces = [
 ];
 
 /// Значки своих мест: ключ в файле → значок.
+/// Метка первой: она стоит по умолчанию и должна быть видна в начале строки.
 const Map<String, IconData> kPlaceIcons = {
+  'place': Icons.place_rounded,
   'home': Icons.home_rounded,
   'cinema': Icons.theaters_rounded,
   'sofa': Icons.weekend_rounded,
@@ -617,7 +619,6 @@ const Map<String, IconData> kPlaceIcons = {
   'bed': Icons.bed_rounded,
   'school': Icons.school_rounded,
   'work': Icons.work_rounded,
-  'place': Icons.place_rounded,
 };
 
 /// Цвета аватара человека: фон и буква. Пастель с тёмной буквой читается

@@ -457,11 +457,14 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
     if (name.isEmpty) return;
     final id = widget.person?.id ?? personIdFromName(name);
     final old = _repo.diaryBook.person(id);
+    // Новый человек с уже занятым именем — это тот же человек: связь с
+    // другом не затираем, если здесь друга не выбрали.
+    final keep = widget.person == null && old != null && !old.deleted;
     final p = DiaryPerson(
       id: id,
       name: name,
       color: _color,
-      friendId: _friend,
+      friendId: _friend ?? (keep ? old.friendId : null),
       notFriends: [...?old?.notFriends],
     );
     await _repo.savePerson(p);

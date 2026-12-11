@@ -113,38 +113,7 @@ class _ListsScreenState extends State<ListsScreen> {
   }
 
   Future<void> _createShared() async {
-    final c = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('sl_create')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            Text(tr('sl_create_hint')),
-            TextField(
-              controller: c,
-              autofocus: true,
-              onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-              decoration: InputDecoration(hintText: tr('list_name')),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: Text(tr('create')),
-          ),
-        ],
-      ),
-    );
-    c.dispose();
+    final name = (await openListEdit(context, shared: true))?.name;
     final t = SocialController.instance.token;
     if (name == null || name.isEmpty || t == null) return;
     try {
