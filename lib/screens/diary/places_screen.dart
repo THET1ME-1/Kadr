@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/diary_catalog.dart';
 import '../../widgets/diary/diary_parts.dart';
 import '../../widgets/fit_text.dart';
+import 'icon_picker_screen.dart';
 
 /// Заводит или правит своё место. Возвращает сохранённое или null.
 Future<DiaryPlace?> openPlaceEdit(BuildContext context, {DiaryPlace? place}) =>
@@ -91,7 +92,7 @@ class PlacesScreen extends StatelessWidget {
                       ),
                     for (final p in repo.diaryBook.livePlaces)
                       row(
-                        kPlaceIcons[p.icon] ?? Icons.place_rounded,
+                        placeIconOf(p.icon),
                         p.name,
                         meta(p.id),
                         () => openPlaceEdit(context, place: p),
@@ -146,6 +147,11 @@ class _PlaceEditScreenState extends State<PlaceEditScreen> {
     if (mounted) Navigator.of(context).pop(p);
   }
 
+  Future<void> _pickIcon() async {
+    final key = await openIconPicker(context, selected: _icon);
+    if (key != null && mounted) setState(() => _icon = key);
+  }
+
   Future<void> _delete() async {
     await MovieRepository.instance.deletePlace(widget.place!.id);
     if (mounted) Navigator.of(context).pop();
@@ -192,7 +198,7 @@ class _PlaceEditScreenState extends State<PlaceEditScreen> {
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: Icon(
-                  kPlaceIcons[_icon] ?? Icons.place_rounded,
+                  placeIconOf(_icon),
                   key: ValueKey(_icon),
                   size: 48,
                   color: scheme.onSecondaryContainer,
@@ -223,16 +229,31 @@ class _PlaceEditScreenState extends State<PlaceEditScreen> {
           const SizedBox(height: 22),
           Text(tr('place_icon'), style: label()),
           const SizedBox(height: 10),
-          DiaryRow(
-            height: 60,
+          // Ряд из пяти на всю ширину: поиск по всем значкам, выбранный и
+          // три частых для мест.
+          Row(
             spacing: 10,
             children: [
-              for (final e in kPlaceIcons.entries)
+              for (final w in <Widget>[
                 _IconPick(
-                  icon: e.value,
-                  selected: e.key == _icon,
-                  onTap: () => setState(() => _icon = e.key),
+                  icon: Icons.search_rounded,
+                  search: true,
+                  tooltip: tr('icon_search'),
+                  onTap: _pickIcon,
                 ),
+                _IconPick(
+                  icon: placeIconOf(_icon),
+                  selected: true,
+                  onTap: () {},
+                ),
+                for (final k
+                    in kSuggestedPlaceIcons.where((k) => k != _icon).take(3))
+                  _IconPick(
+                    icon: placeIconOf(k),
+                    onTap: () => setState(() => _icon = k),
+                  ),
+              ])
+                Expanded(child: AspectRatio(aspectRatio: 1, child: w)),
             ],
           ),
         ],
@@ -249,14 +270,19 @@ class _PlaceEditScreenState extends State<PlaceEditScreen> {
   }
 }
 
-/// Значок места в строке выбора: круг, выбранный залит акцентом.
+/// Значок места в строке выбора: круг на всю отведённую клетку, выбранный
+/// залит акцентом, поиск обведён и открывает экран всех значков.
 class _IconPick extends StatelessWidget {
   final IconData icon;
   final bool selected;
+  final bool search;
+  final String? tooltip;
   final VoidCallback onTap;
   const _IconPick({
     required this.icon,
-    required this.selected,
+    this.selected = false,
+    this.search = false,
+    this.tooltip,
     required this.onTap,
   });
 
@@ -266,18 +292,27 @@ class _IconPick extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
+      label: tooltip,
       child: Material(
-        color: selected ? scheme.primary : scheme.surfaceContainerHigh,
-        shape: const CircleBorder(),
+        color: selected
+            ? scheme.primary
+            : search
+            ? Colors.transparent
+            : scheme.surfaceContainerHigh,
+        shape: CircleBorder(
+          side: search ? BorderSide(color: scheme.outline) : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox(
-            width: 56,
-            height: 56,
+          child: SizedBox.expand(
             child: Icon(
               icon,
-              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+              color: selected
+                  ? scheme.onPrimary
+                  : search
+                  ? scheme.primary
+                  : scheme.onSurfaceVariant,
             ),
           ),
         ),

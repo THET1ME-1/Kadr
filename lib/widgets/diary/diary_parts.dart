@@ -34,7 +34,7 @@ IconData diaryPlaceIcon(String? code) {
   final own = code == null
       ? null
       : MovieRepository.instance.diaryBook.place(code);
-  return kPlaceIcons[own?.icon] ?? Icons.place_rounded;
+  return placeIconOf(own?.icon);
 }
 
 /// Человек в строке «С кем»: из справочника или друг в Kadr, которого ещё

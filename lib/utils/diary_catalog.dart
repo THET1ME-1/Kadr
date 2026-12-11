@@ -5,6 +5,9 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/locale_controller.dart';
+import 'material_icon_catalog.dart';
+
+export 'material_icon_catalog.dart';
 
 /// Эмоция каталога: эмодзи (так она хранится в дневнике) и подписи по языкам.
 class MoodDef {
@@ -602,7 +605,23 @@ const List<BuiltinPlace> kBuiltinPlaces = [
 ];
 
 /// Значки своих мест: ключ в файле → значок.
-/// Метка первой: она стоит по умолчанию и должна быть видна в начале строки.
+/// Значок своего места по ключу из файла: старые ключи первых версий
+/// (`cinema`, `sofa`, `tv`, `car`…) или имя из [kMaterialIcons].
+IconData placeIconOf(String? key) =>
+    kPlaceIcons[key] ?? kMaterialIcons[key] ?? Icons.place_rounded;
+
+/// Значки, которые строка выбора предлагает рядом с выбранным.
+const List<String> kSuggestedPlaceIcons = [
+  'home',
+  'cottage',
+  'theaters',
+  'train',
+  'flight',
+  'weekend',
+  'luggage',
+];
+
+/// Ключи первых версий. Метка первой: она стоит по умолчанию.
 const Map<String, IconData> kPlaceIcons = {
   'place': Icons.place_rounded,
   'home': Icons.home_rounded,

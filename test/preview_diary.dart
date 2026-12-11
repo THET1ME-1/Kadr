@@ -17,6 +17,7 @@ import 'package:kadr/models/library_entry.dart';
 import 'package:kadr/models/social.dart';
 import 'package:kadr/screens/diary/emotion_screen.dart';
 import 'package:kadr/screens/diary/people_screen.dart';
+import 'package:kadr/screens/diary/icon_picker_screen.dart';
 import 'package:kadr/screens/diary/places_screen.dart';
 import 'package:kadr/screens/viewing/viewing_host.dart';
 import 'package:kadr/screens/viewing/viewing_sheet.dart';
@@ -197,6 +198,13 @@ Future<void> _all(WidgetTester tester) async {
   await _shoot(tester, '05_person_new', const PersonEditScreen(name: 'Лиза'));
   await _shoot(tester, '06_places', const PlacesScreen());
   await _shoot(tester, '07_place_new', const PlaceEditScreen());
+  await _shoot(tester, '08_icons', const IconPickerScreen(selected: 'home'));
+  await _shoot(
+    tester,
+    '09_icons_search',
+    const IconPickerScreen(),
+    act: () => tester.enterText(find.byType(TextField), 'кафе'),
+  );
 }
 
 void main() {

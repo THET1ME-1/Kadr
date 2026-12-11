@@ -8,6 +8,8 @@ import 'package:kadr/models/diary_book.dart';
 import 'package:kadr/models/library_entry.dart';
 import 'package:kadr/models/social.dart';
 import 'package:kadr/screens/diary/emotion_screen.dart';
+import 'package:kadr/screens/diary/icon_picker_screen.dart';
+import 'package:kadr/utils/diary_catalog.dart';
 import 'package:kadr/screens/diary/people_screen.dart';
 import 'package:kadr/screens/diary/places_screen.dart';
 import 'package:kadr/services/movie_repository.dart';
@@ -136,6 +138,7 @@ void main() {
     'человек': const PersonEditScreen(name: 'Лиза'),
     'места': const PlacesScreen(),
     'место': const PlaceEditScreen(),
+    'значки': const IconPickerScreen(selected: 'home'),
   };
   for (final lang in LocaleController.languages.map((l) => l.code)) {
     testWidgets('320 dp без переполнений: блок и экраны, $lang', (
@@ -154,4 +157,24 @@ void main() {
       }
     });
   }
+
+  testWidgets('новое место: поиск открывает все значки, «дача» находит домик', (
+    tester,
+  ) async {
+    await open(tester, null, screen: const PlaceEditScreen());
+    await tester.tap(find.bySemanticsLabel('Найти значок'));
+    await tester.pumpAndSettle();
+    expect(find.text('Для мест'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'дача');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Нашлось'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('cottage'));
+    await tester.pumpAndSettle();
+    // Вернулись в форму, выбранный значок крупно сверху.
+    expect(find.text('Новое место'), findsWidgets);
+    final hero = tester.widget<Icon>(
+      find.byIcon(kMaterialIcons['cottage']!).first,
+    );
+    expect(hero.icon, kMaterialIcons['cottage']);
+  });
 }
