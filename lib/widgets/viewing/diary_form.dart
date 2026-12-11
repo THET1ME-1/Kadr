@@ -44,7 +44,7 @@ String diarySummary(DiaryEntry? d) {
   final place = diaryPlaceLabel(d.place);
   return [
     if (d.moods.isNotEmpty) d.moods.join(' '),
-    if (place.isNotEmpty) place.toLowerCase(),
+    if (place.isNotEmpty) place,
     if (names.isNotEmpty) names.join(', '),
     if (d.moods.isEmpty && place.isEmpty && names.isEmpty) tr('diary_has_note'),
   ].join(' · ');
