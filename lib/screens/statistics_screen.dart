@@ -6,7 +6,8 @@ import '../models/library_entry.dart';
 import '../services/app_prefs.dart';
 import '../services/movie_repository.dart';
 import '../theme/app_theme.dart';
-import '../widgets/viewing/diary_form.dart' show kDiaryPlaces;
+import '../widgets/diary/diary_parts.dart'
+    show diaryPlaceIcon, diaryPlaceLabel, moodLabel;
 import '../utils/format.dart';
 import '../utils/score.dart';
 import '../widgets/fit_text.dart';
@@ -223,7 +224,7 @@ class StatisticsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (moodSorted.isNotEmpty) ...[
-              subLabel(tr('diary_mood')),
+              subLabel(tr('diary_emotions')),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -236,7 +237,10 @@ class StatisticsScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                           color: scheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(14)),
-                      child: Text('${e.key} ${e.value}',
+                      child: Text(
+                          [e.key, moodLabel(e.key), '· ${e.value}']
+                              .where((s) => s.isNotEmpty)
+                              .join(' '),
                           style: const TextStyle(
                               fontFamily: AppTheme.bodyFont, fontSize: 14)),
                     ),
@@ -280,18 +284,13 @@ class StatisticsScreen extends StatelessWidget {
     );
   }
 
-  IconData _placeIcon(String code) {
-    for (final p in kDiaryPlaces) {
-      if (p.$1 == code) return p.$2;
-    }
-    return Icons.place_rounded;
-  }
+  IconData _placeIcon(String code) => diaryPlaceIcon(code);
 
+  /// Место без подписи (удалённое своё) показываем знаком вопроса, а не
+  /// служебным id.
   String _placeLabel(String code) {
-    for (final p in kDiaryPlaces) {
-      if (p.$1 == code) return tr(p.$3);
-    }
-    return code;
+    final l = diaryPlaceLabel(code);
+    return l.isEmpty ? '?' : l;
   }
 
   Widget _ratingsByReleaseYearCard(BuildContext context) {

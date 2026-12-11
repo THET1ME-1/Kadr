@@ -6,41 +6,21 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/strings.dart';
 import '../../models/library_entry.dart';
+import '../../screens/diary/emotion_screen.dart';
+import '../../screens/diary/people_screen.dart';
+import '../../screens/diary/places_screen.dart';
+import '../../services/movie_repository.dart';
 import '../../services/poster_store.dart';
-import '../../services/social/social_controller.dart';
 import '../../theme/app_theme.dart';
-import '../review/review_parts.dart';
+import '../../utils/diary_catalog.dart';
+import '../diary/diary_parts.dart';
 
-/// Набор эмодзи-настроений для дневника (мультивыбор).
-const List<String> kDiaryMoods = [
-  '😍', '😂', '🥹', '🤯', '😱', '😎', '🤔', '😴', '😐', '😢', '🔥', '💔'
-];
+export '../diary/diary_parts.dart' show diaryPlaceLabel, diaryPlaceIcon;
 
-/// Места просмотра: код → (иконка, ключ подписи).
-const List<(String, IconData, String)> kDiaryPlaces = [
-  ('home', Icons.home_rounded, 'diary_place_home'),
-  ('cinema', Icons.theaters_rounded, 'diary_place_cinema'),
-  ('guest', Icons.weekend_rounded, 'diary_place_guest'),
-  ('trip', Icons.luggage_rounded, 'diary_place_trip'),
-];
-
-/// Подпись места по коду из дневника; пусто для незнакомого кода.
-String diaryPlaceLabel(String? code) {
-  for (final p in kDiaryPlaces) {
-    if (p.$1 == code) return tr(p.$3);
-  }
-  return '';
-}
-
-/// Дневник одной строкой: настроения, место, с кем. Пусто, если записи нет.
+/// Дневник одной строкой: эмоции, место, с кем. Пусто, если записи нет.
 String diarySummary(DiaryEntry? d) {
   if (d == null || d.isEmpty) return '';
-  final friends = SocialController.instance.friends.friends;
-  final names = [
-    for (final f in friends)
-      if (d.friendIds.contains(f.user.id)) f.user.displayName,
-    if (d.withWhom != null && d.withWhom!.trim().isNotEmpty) d.withWhom!.trim(),
-  ];
+  final names = diaryPeopleNames(d);
   final place = diaryPlaceLabel(d.place);
   return [
     if (d.moods.isNotEmpty) d.moods.join(' '),
@@ -50,7 +30,9 @@ String diarySummary(DiaryEntry? d) {
   ].join(' · ');
 }
 
-/// Поля дневника просмотра: настроение, где, с кем, фото и заметка.
+/// Поля дневника просмотра. Эмоции, люди и места — каждая одной строкой,
+/// которая листается вбок: выбранное первым, дальше частое. Полный выбор —
+/// на своих экранах. Ниже фото и заметка.
 ///
 /// Правит свою копию [initial] и отдаёт её целиком через [onChanged] после
 /// каждого изменения. Фото лежит локально, под именем `diary-<photoKey>`.
@@ -71,53 +53,111 @@ class DiaryForm extends StatefulWidget {
 }
 
 class _DiaryFormState extends State<DiaryForm> {
+  final _repo = MovieRepository.instance;
   late final List<String> _moods = [...?widget.initial?.moods];
-  late final Set<String> _friendIds = {...?widget.initial?.friendIds};
+  late final Set<String> _people = selectedPeopleOf(widget.initial);
   late String? _place = widget.initial?.place;
   late String? _photoFile = widget.initial?.photoFile;
-  late final TextEditingController _with =
-      TextEditingController(text: widget.initial?.withWhom ?? '');
-  late final TextEditingController _note =
-      TextEditingController(text: widget.initial?.note ?? '');
+  late final TextEditingController _note = TextEditingController(
+    text: widget.initial?.note ?? '',
+  );
   bool _busyPhoto = false;
+
+  /// Порядок строк считается один раз на открытие: иначе выбранный чип
+  /// убегал бы из-под пальца.
+  late final _usage = _repo.diaryUsage();
 
   @override
   void dispose() {
-    _with.dispose();
     _note.dispose();
     super.dispose();
   }
 
   void _emit() {
-    final withWhom = _with.text.trim(), note = _note.text.trim();
-    widget.onChanged(DiaryEntry(
-      moods: [..._moods],
-      withWhom: withWhom.isEmpty ? null : withWhom,
-      friendIds: _friendIds.toList(),
-      place: _place,
-      photoFile: _photoFile,
-      note: note.isEmpty ? null : note,
-    ));
+    final items = {for (final i in diaryPeople()) i.id: i};
+    final names = <String>[];
+    final friendIds = <String>[];
+    for (final id in _people) {
+      final item = items[id];
+      // Друг, которого ещё не завели человеком, становится им при выборе.
+      final person =
+          item?.person ??
+          (item?.friend != null
+              ? _repo.personForFriend(item!.friend!.id, item.name)
+              : _repo.diaryBook.person(id));
+      if (person == null) continue;
+      names.add(person.name);
+      if (person.friendId != null) friendIds.add(person.friendId!);
+    }
+    final note = _note.text.trim();
+    widget.onChanged(
+      DiaryEntry(
+        moods: [..._moods],
+        withWhom: names.isEmpty ? null : names.join(', '),
+        friendIds: friendIds,
+        personIds: _people.toList(),
+        place: _place,
+        photoFile: _photoFile,
+        note: note.isEmpty ? null : note,
+      ),
+    );
   }
 
   void _change(VoidCallback fn) {
-    HapticFeedback.selectionClick();
     setState(fn);
     _emit();
+  }
+
+  Future<void> _allMoods() async {
+    final picked = await openEmotionScreen(context, _moods);
+    if (picked == null || !mounted) return;
+    _change(
+      () => _moods
+        ..clear()
+        ..addAll(picked),
+    );
+  }
+
+  Future<void> _allPeople() async {
+    final picked = await openPeopleScreen(context, _people);
+    if (picked == null || !mounted) return;
+    _change(
+      () => _people
+        ..clear()
+        ..addAll(picked),
+    );
+  }
+
+  Future<void> _newPerson() async {
+    final p = await openPersonEdit(context);
+    if (p == null || !mounted) return;
+    _change(() => _people.add(p.id));
+  }
+
+  Future<void> _newPlace() async {
+    final p = await openPlaceEdit(context);
+    if (p == null || !mounted) return;
+    _change(() => _place = p.id);
   }
 
   Future<void> _pickPhoto() async {
     setState(() => _busyPhoto = true);
     try {
-      final res = await FilePicker.platform
-          .pickFiles(type: FileType.image, withData: true);
+      final res = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
       if (res == null || res.files.isEmpty) return;
       final f = res.files.single;
       final bytes =
-          f.bytes ?? (f.path != null ? await File(f.path!).readAsBytes() : null);
+          f.bytes ??
+          (f.path != null ? await File(f.path!).readAsBytes() : null);
       if (bytes == null) return;
-      final saved = await PosterStore.instance
-          .save('diary-${widget.photoKey}', bytes, old: _photoFile);
+      final saved = await PosterStore.instance.save(
+        'diary-${widget.photoKey}',
+        bytes,
+        old: _photoFile,
+      );
       if (!mounted) return;
       setState(() => _photoFile = saved);
       _emit();
@@ -135,89 +175,133 @@ class _DiaryFormState extends State<DiaryForm> {
     _emit();
   }
 
-  InputDecoration _field(ColorScheme scheme, String hint, {IconData? icon}) =>
-      InputDecoration(
-        hintText: hint,
-        isDense: true,
-        prefixIcon: icon == null ? null : Icon(icon, size: 20),
-        filled: true,
-        fillColor: scheme.surfaceContainer,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide.none,
-        ),
-      );
+  /// Эмоции строки: выбранные, затем частые у человека, затем стартовые.
+  List<String> get _moodRow {
+    final often = _usage.moods.keys.toList()
+      ..sort((a, b) => _usage.moods[b]!.compareTo(_usage.moods[a]!));
+    final out = <String>[..._moods];
+    for (final e in [...often, ...kStarterMoods]) {
+      if (out.length >= 14) break;
+      if (!out.contains(e) && moodLabel(e).isNotEmpty) out.add(e);
+    }
+    return out;
+  }
+
+  /// Места строки: выбранное, затем стандартные и свои по частоте.
+  List<String> get _placeRow {
+    final all = [
+      for (final p in kBuiltinPlaces) p.code,
+      for (final p in _repo.diaryBook.livePlaces) p.id,
+    ]..sort((a, b) => (_usage.places[b] ?? 0).compareTo(_usage.places[a] ?? 0));
+    return [
+      if (_place != null) _place!,
+      for (final c in all)
+        if (c != _place) c,
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final friends = SocialController.instance.friends.friends;
     final photo = PosterStore.instance.pathOf(_photoFile);
+    final total =
+        kMoodGroups.fold<int>(0, (n, g) => n + g.moods.length) +
+        _repo.diaryBook.liveMoods.length;
+    final people = diaryPeople()
+      ..sort((a, b) {
+        final sa = _people.contains(a.id) ? 1 : 0;
+        final sb = _people.contains(b.id) ? 1 : 0;
+        if (sa != sb) return sb - sa;
+        return (_usage.people[b.id] ?? 0).compareTo(_usage.people[a.id] ?? 0);
+      });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+      spacing: 14,
       children: [
-        ReviewCaps(tr('diary_mood')),
-        LayoutBuilder(builder: (context, box) {
-          const gap = 6.0;
-          final side = (box.maxWidth - gap * 5) / 6;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final e in kDiaryMoods)
-                _MoodChip(
-                  emoji: e,
-                  side: side,
-                  selected: _moods.contains(e),
-                  onTap: () => _change(() =>
-                      _moods.contains(e) ? _moods.remove(e) : _moods.add(e)),
-                ),
-            ],
-          );
-        }),
-        ReviewCaps(tr('diary_where')),
-        Wrap(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 6,
-          runSpacing: 6,
           children: [
-            for (final p in kDiaryPlaces)
-              _PlaceChip(
-                icon: p.$2,
-                label: tr(p.$3),
-                selected: _place == p.$1,
-                onTap: () =>
-                    _change(() => _place = _place == p.$1 ? null : p.$1),
-              ),
+            DiarySectionHead(
+              label: tr('diary_emotions'),
+              action: trf('diary_all_n', {'n': total}),
+              onAction: _allMoods,
+            ),
+            DiaryRow(
+              height: 44,
+              children: [
+                for (final e in _moodRow)
+                  DiaryChip(
+                    emoji: e,
+                    label: moodLabel(e),
+                    selected: _moods.contains(e),
+                    onTap: () => _change(
+                      () =>
+                          _moods.contains(e) ? _moods.remove(e) : _moods.add(e),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
-        ReviewCaps(tr('diary_with')),
-        if (friends.isNotEmpty)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final f in friends)
-                _PlaceChip(
-                  icon: Icons.person_rounded,
-                  label: f.user.displayName,
-                  selected: _friendIds.contains(f.user.id),
-                  onTap: () => _change(() => _friendIds.contains(f.user.id)
-                      ? _friendIds.remove(f.user.id)
-                      : _friendIds.add(f.user.id)),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            DiarySectionHead(
+              label: tr('diary_with'),
+              action: tr('diary_all_people'),
+              onAction: _allPeople,
+            ),
+            DiaryRow(
+              height: 84,
+              spacing: 12,
+              children: [
+                for (final p in people)
+                  _PersonPick(
+                    item: p,
+                    selected: _people.contains(p.id),
+                    onTap: () => _change(
+                      () => _people.contains(p.id)
+                          ? _people.remove(p.id)
+                          : _people.add(p.id),
+                    ),
+                  ),
+                _PersonPick(onTap: _newPerson),
+              ],
+            ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            DiarySectionHead(
+              label: tr('diary_where'),
+              action: tr('diary_my_places'),
+              onAction: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const PlacesScreen())),
+            ),
+            DiaryRow(
+              height: 44,
+              children: [
+                for (final c in _placeRow)
+                  DiaryChip(
+                    icon: diaryPlaceIcon(c),
+                    label: diaryPlaceLabel(c),
+                    selected: _place == c,
+                    onTap: () => _change(() => _place = _place == c ? null : c),
+                  ),
+                DiaryChip(
+                  icon: Icons.add_rounded,
+                  label: tr('diary_add_place'),
+                  add: true,
+                  onTap: _newPlace,
                 ),
-            ],
-          ),
-        TextField(
-          controller: _with,
-          onChanged: (_) => _emit(),
-          style: const TextStyle(fontFamily: AppTheme.bodyFont, fontSize: 14),
-          decoration: _field(scheme, tr('diary_with_hint'),
-              icon: Icons.group_rounded),
+              ],
+            ),
+          ],
         ),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,7 +311,7 @@ class _DiaryFormState extends State<DiaryForm> {
               button: true,
               label: tr(photo == null ? 'diary_photo_add' : 'diary_photo'),
               child: Material(
-                color: scheme.surfaceContainer,
+                color: scheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(18),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -251,22 +335,27 @@ class _DiaryFormState extends State<DiaryForm> {
                                     color: scheme.secondaryContainer,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: Icon(Icons.close_rounded,
-                                      size: 14,
-                                      color: scheme.onSecondaryContainer),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 14,
+                                    color: scheme.onSecondaryContainer,
+                                  ),
                                 ),
                               ),
                             ],
                           )
                         : _busyPhoto
-                            ? const Center(
-                                child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2)))
-                            : Icon(Icons.add_a_photo_rounded,
-                                color: scheme.onSurfaceVariant),
+                        ? const Center(
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : Icon(
+                            Icons.add_a_photo_rounded,
+                            color: scheme.onSurfaceVariant,
+                          ),
                   ),
                 ),
               ),
@@ -277,9 +366,24 @@ class _DiaryFormState extends State<DiaryForm> {
                 onChanged: (_) => _emit(),
                 minLines: 2,
                 maxLines: 5,
-                style:
-                    const TextStyle(fontFamily: AppTheme.bodyFont, fontSize: 14),
-                decoration: _field(scheme, tr('diary_note_hint')),
+                style: const TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  hintText: tr('diary_note_hint'),
+                  isDense: true,
+                  filled: true,
+                  fillColor: scheme.surfaceContainerHighest,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
               ),
             ),
           ],
@@ -289,95 +393,75 @@ class _DiaryFormState extends State<DiaryForm> {
   }
 }
 
-class _MoodChip extends StatelessWidget {
-  final String emoji;
-  final double side;
+/// Человек в строке «С кем»: аватар в кольце выбора и имя. Без [item] —
+/// кнопка «Новый».
+class _PersonPick extends StatelessWidget {
+  final DiaryPeopleItem? item;
   final bool selected;
   final VoidCallback onTap;
-  const _MoodChip({
-    required this.emoji,
-    required this.side,
-    required this.selected,
-    required this.onTap,
-  });
+  const _PersonPick({this.item, this.selected = false, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final it = item;
     return Semantics(
       button: true,
       selected: selected,
-      label: emoji,
       child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: side,
-          height: side,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color:
-                selected ? scheme.primaryContainer : scheme.surfaceContainer,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? scheme.primary : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: Text(emoji, style: TextStyle(fontSize: side * 0.46)),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaceChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _PlaceChip({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final fg = selected ? scheme.onSecondaryContainer : scheme.onSurface;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? scheme.secondaryContainer : scheme.surfaceContainer,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                Icon(icon, size: 17, color: fg),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                      color: fg,
-                    ),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: SizedBox(
+          width: 60,
+          child: Column(
+            spacing: 6,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 58,
+                height: 58,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? scheme.primary : Colors.transparent,
+                    width: 2.5,
                   ),
                 ),
-              ],
-            ),
+                child: it == null
+                    ? Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.outline),
+                        ),
+                        child: Icon(Icons.add_rounded, color: scheme.primary),
+                      )
+                    : PersonAvatar(
+                        item: it,
+                        size: 46,
+                        linked: it.friend != null,
+                      ),
+              ),
+              Text(
+                it?.name ?? tr('diary_new_person'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 12,
+                  color: it == null
+                      ? scheme.primary
+                      : selected
+                      ? scheme.onSurface
+                      : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ),

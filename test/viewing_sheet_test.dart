@@ -111,7 +111,7 @@ void main() {
     expect(find.text('8.5'), findsWidgets);
     expect(find.text('в прошлый раз 8.8'), findsOneWidget);
     expect(find.text('16.05.2026 22:26'), findsOneWidget);
-    expect(find.text('🥹 🔥 😍 · дом'), findsOneWidget);
+    expect(find.text('🥹 🔥 😍 · Дом'), findsOneWidget);
     expect(find.text('На этот просмотр пока нет'), findsOneWidget);
   });
 
@@ -181,17 +181,17 @@ void main() {
   ) async {
     final repo = _repo();
     await _open(tester, MovieViewingHost('aang', repo: repo), 'v3');
-    await tester.tap(find.text('Настроение, где, с кем, фото, заметка'));
+    await tester.tap(find.text('Эмоции, где, с кем, фото, заметка'));
     await tester.pumpAndSettle();
-    expect(find.text('НАСТРОЕНИЕ'), findsOneWidget);
-    await tester.tap(find.text('🤯'));
+    expect(find.text('Эмоции'), findsOneWidget);
+    await tester.tap(find.text('Смешно'));
     await tester.tap(find.text('Кино'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Готово'));
     await tester.tap(find.text('Готово'));
     await tester.pumpAndSettle();
     final diary = repo.byUuid('aang')!.viewingById('v3')!.diary!;
-    expect(diary.moods, ['🤯']);
+    expect(diary.moods, ['😂']);
     expect(diary.place, 'cinema');
   });
 
@@ -201,8 +201,8 @@ void main() {
     final repo = _repo();
     await _open(tester, MovieViewingHost('aang', repo: repo), 'v2',
         openDiary: true);
-    expect(find.text('НАСТРОЕНИЕ'), findsOneWidget);
-    expect(find.text('ГДЕ'), findsOneWidget);
+    expect(find.text('Эмоции'), findsOneWidget);
+    expect(find.text('Где'), findsOneWidget);
   });
 
   testWidgets('удаление просмотра с оценкой и дневником спрашивает', (

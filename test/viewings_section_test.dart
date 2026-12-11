@@ -123,7 +123,7 @@ void main() {
     expect(find.textContaining('-0.8 с первого раза'), findsOneWidget);
     expect(find.text('-0.5'), findsOneWidget);
     expect(find.text('-0.3'), findsOneWidget);
-    expect(find.text('🥹 🔥 😍 · дом'), findsOneWidget);
+    expect(find.text('🥹 🔥 😍 · Дом'), findsOneWidget);
     expect(find.textContaining('есть рецензия'), findsNWidgets(2));
     expect(find.text('8.8'), findsOneWidget);
     expect(find.text('8.0'), findsOneWidget);
