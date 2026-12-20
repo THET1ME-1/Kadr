@@ -9,6 +9,7 @@ import '../models/library_entry.dart';
 import '../models/social.dart';
 import '../services/actor_search.dart';
 import '../services/app_prefs.dart';
+import '../services/episode_cache.dart';
 import '../services/movie_repository.dart';
 import '../services/tmdb_service.dart';
 import '../services/store.dart';
@@ -3069,6 +3070,11 @@ class _SeriesSessionCard extends StatelessWidget {
                           youtubeStill: shown[i].number != null
                               ? s.youtube?.entryAt(shown[i].number!)?.still
                               : null,
+                          youtubeName:
+                              switch (s.youtube?.entryAt(shown[i].number ?? 0)) {
+                                final entry? => ytSubtitle(entry.title),
+                                _ => null,
+                              },
                         ),
                       ),
                     if (hidden > 0)
@@ -3114,11 +3120,12 @@ class _SeriesSessionCard extends StatelessWidget {
   }
 }
 
-/// Строка одного эпизода в блоке сессии — с оценкой (тап → поставить).
-class _EpisodeRow extends StatelessWidget {
+/// Строка одного эпизода в блоке сессии: кадр, название, ниже сезон с
+/// номером и время, справа оценка (тап — окно просмотра).
+class _EpisodeRow extends StatefulWidget {
   final String seriesId;
 
-  /// Сериал в TMDB: по нему берётся кадр серии.
+  /// Сериал в TMDB: по нему берутся кадр и название серии.
   final int? tvId;
   final Episode ep;
   final bool readOnly;
@@ -3132,6 +3139,9 @@ class _EpisodeRow extends StatelessWidget {
 
   /// Кадр выпуска цикла с YouTube вместо кадра TMDB.
   final String? youtubeStill;
+
+  /// Название выпуска цикла с YouTube (слова в скобках после номера).
+  final String? youtubeName;
   const _EpisodeRow({
     required this.seriesId,
     this.tvId,
@@ -3140,10 +3150,59 @@ class _EpisodeRow extends StatelessWidget {
     this.selected = false,
     this.label,
     this.youtubeStill,
+    this.youtubeName,
   });
 
   @override
+  State<_EpisodeRow> createState() => _EpisodeRowState();
+}
+
+class _EpisodeRowState extends State<_EpisodeRow> {
+  @override
+  void initState() {
+    super.initState();
+    _ask();
+  }
+
+  @override
+  void didUpdateWidget(_EpisodeRow old) {
+    super.didUpdateWidget(old);
+    if (old.tvId != widget.tvId || old.ep.season != widget.ep.season) _ask();
+  }
+
+  /// Кадр и название сезона — из кэша, за пропущенным сезоном в TMDB.
+  void _ask() {
+    final tvId = widget.tvId, season = widget.ep.season;
+    if (widget.youtubeStill != null || tvId == null || season == null) return;
+    EpisodeCache.instance.want(tvId, season);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: EpisodeCache.instance,
+      builder: (context, _) {
+        final tvId = widget.tvId;
+        final season = widget.ep.season, number = widget.ep.number;
+        final known = tvId != null && season != null && number != null;
+        return _row(
+          context,
+          still:
+              widget.youtubeStill ??
+              (known
+                  ? EpisodeCache.instance.stillOf(tvId, season, number)
+                  : null),
+          name:
+              widget.youtubeName ??
+              (known ? EpisodeCache.instance.nameOf(tvId, season, number) : null),
+        );
+      },
+    );
+  }
+
+  Widget _row(BuildContext context, {String? still, String? name}) {
+    final ep = widget.ep;
+    final selected = widget.selected;
     final scheme = Theme.of(context).colorScheme;
     final sc = ep.score;
     final chipFg = sc == null
@@ -3151,56 +3210,68 @@ class _EpisodeRow extends StatelessWidget {
         : selected
         ? scheme.onPrimary
         : scheme.onPrimaryContainer;
+    final label = widget.label ?? ep.label;
+    // Вторая строка: сезон с номером и время; без названия номер встаёт
+    // наверх, а внизу остаётся время.
+    final details = [
+      if (name != null) label,
+      if (ep.watchedAt != null) hhmm(ep.watchedAt!),
+    ].join(' · ');
     // Строка — содержимое своего блока, форму и обрезку даёт блок.
     return InkWell(
-      onTap: readOnly ? null : () => _openViewing(context),
+      onTap: widget.readOnly ? null : () => _openViewing(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
         child: Row(
           children: [
             // Кадр серии; пока его нет — заглушка со значком play.
-            EpisodeStill(
-              tvId: tvId,
-              season: ep.season,
-              number: ep.number,
-              youtubeStill: youtubeStill,
-              selected: selected,
-            ),
+            EpisodeStill(url: still, selected: selected),
             const SizedBox(width: 14),
-            // Номер держит колонку в 92 dp с зазором, чтобы время стояло ровно у всех
-            // серий; на узком экране с крупным шрифтом он ужимает кегль.
             Expanded(
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(
-                    child: SizedBox(
-                      width: 84,
-                      child: FitText(
-                        label ?? ep.label,
-                        minScale: 0.75,
-                        style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          color: scheme.onSurface,
-                        ),
-                      ),
+                  // Длинное название переносится на вторую строку, а не
+                  // режется до «Красный…» на узком экране.
+                  Text(
+                    name ?? label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTheme.bodyFont,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      height: 1.25,
+                      color: scheme.onSurface,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  if (ep.watchedAt != null)
-                    Text(
-                      hhmm(ep.watchedAt!),
-                      style: TextStyle(
-                        fontFamily: AppTheme.bodyFont,
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                      ),
+                  if (details.isNotEmpty || ep.rewatchOrdinal >= 2) ...[
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        // Номер и время короткие, их не режем: кегль ужимается.
+                        Flexible(
+                          child: FitText(
+                            details,
+                            minScale: 0.75,
+                            style: TextStyle(
+                              fontFamily: AppTheme.bodyFont,
+                              fontSize: 12,
+                              height: 1.25,
+                              color: scheme.onSurfaceVariant.withValues(
+                                alpha: 0.85,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Бейдж повтора «↻ N» — на самой серии (номер просмотра).
+                        if (ep.rewatchOrdinal >= 2) ...[
+                          const SizedBox(width: 6),
+                          _rewatchChip(scheme, ep.rewatchOrdinal),
+                        ],
+                      ],
                     ),
-                  // Бейдж повтора «↻ N» — на самой серии (номер просмотра).
-                  if (ep.rewatchOrdinal >= 2) ...[
-                    const SizedBox(width: 8),
-                    _rewatchChip(scheme, ep.rewatchOrdinal),
                   ],
                 ],
               ),
@@ -3246,11 +3317,12 @@ class _EpisodeRow extends StatelessWidget {
   /// Окно просмотра серии: строка в ленте — копия одного просмотра, за ней
   /// стоит его id.
   void _openViewing(BuildContext context) {
+    final ep = widget.ep;
     final season = ep.season, number = ep.number, viewId = ep.eventViewId;
     if (season == null || number == null || viewId == null) return;
     showViewingSheet(
       context,
-      EpisodeViewingHost(seriesId, season, number),
+      EpisodeViewingHost(widget.seriesId, season, number),
       viewId: viewId,
     );
   }

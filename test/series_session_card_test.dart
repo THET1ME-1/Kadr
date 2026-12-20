@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kadr/services/episode_stills.dart';
+import 'package:kadr/services/episode_cache.dart';
 import 'package:kadr/widgets/episode_still.dart';
 import 'package:kadr/l10n/locale_controller.dart';
 import 'package:kadr/models/library_entry.dart';
@@ -152,23 +152,27 @@ void main() {
     expect(find.byType(CachedNetworkImage), findsNothing);
   });
 
-  testWidgets('кадр серии берётся из кэша сезона, w300', (tester) async {
+  testWidgets('кадр и название серии из кэша сезона, номер под названием', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    EpisodeStills.instance.debugReset();
-    addTearDown(EpisodeStills.instance.debugReset);
+    EpisodeCache.instance.debugReset();
+    addTearDown(EpisodeCache.instance.debugReset);
+    await tester.runAsync(() => LocaleController.instance.setCode('ru'));
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       'eps.1399.7',
       jsonEncode({
         'at': DateTime.now().toIso8601String(),
         'full': true,
+        'l': 'ru-RU',
         's': {'2': '/two.jpg', '3': '/three.jpg', '4': '/four.jpg'},
+        'n': {'2': 'Сыны гарпии', '4': 'Восточный дозор'},
       }),
     );
-    await tester.runAsync(EpisodeStills.instance.load);
-    await tester.runAsync(() => LocaleController.instance.setCode('ru'));
+    await tester.runAsync(EpisodeCache.instance.load);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -193,34 +197,87 @@ void main() {
       'https://image.tmdb.org/t/p/w300/three.jpg',
       'https://image.tmdb.org/t/p/w300/two.jpg',
     ]);
+
+    // С названием: оно сверху, сезон с номером и время — строкой ниже.
+    expect(find.text('Восточный дозор'), findsOneWidget);
+    expect(find.text('S7·E4 · 22:52'), findsOneWidget);
+    expect(find.text('Сыны гарпии'), findsOneWidget);
+    expect(find.text('S7·E2 · 19:56'), findsOneWidget);
+    final title = tester.getRect(find.text('Восточный дозор'));
+    final details = tester.getRect(find.text('S7·E4 · 22:52'));
+    expect(details.top, greaterThanOrEqualTo(title.bottom));
+    // Без названия номер наверху, внизу только время.
+    expect(find.text('S7·E3'), findsOneWidget);
+    expect(find.text('21:57'), findsOneWidget);
+  });
+
+  test('заглушки TMDB «Эпизод 5» за название не считаются', () {
+    for (final name in ['Эпизод 5', 'Episode 12', 'Folge 3', 'Épisode 1']) {
+      expect(isPlaceholderEpisodeName(name), isTrue, reason: name);
+    }
+    for (final name in ['Восточный дозор', 'Эпизод IV', 'Серия ошибок']) {
+      expect(isPlaceholderEpisodeName(name), isFalse, reason: name);
+    }
+  });
+
+  test('сезон перепрашивается при смене языка', () async {
+    EpisodeCache.instance.debugReset();
+    addTearDown(EpisodeCache.instance.debugReset);
+    await LocaleController.instance.setCode('ru');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'eps.9.1',
+      jsonEncode({
+        'at': DateTime.now().toIso8601String(),
+        'full': true,
+        'l': 'ru-RU',
+        's': {'1': '/a.jpg'},
+        'n': {'1': 'Пилот'},
+      }),
+    );
+    await EpisodeCache.instance.load();
+    expect(EpisodeCache.instance.needsFetch(9, 1), isFalse);
+    expect(EpisodeCache.instance.nameOf(9, 1, 1), 'Пилот');
+
+    await LocaleController.instance.setCode('en');
+    addTearDown(() => LocaleController.instance.setCode('ru'));
+    expect(EpisodeCache.instance.needsFetch(9, 1), isTrue);
+    // Пока ответа нет, старое остаётся на месте.
+    expect(EpisodeCache.instance.nameOf(9, 1, 1), 'Пилот');
   });
 
   test('сезон без части кадров перепроверяется через неделю', () async {
-    EpisodeStills.instance.debugReset();
-    addTearDown(EpisodeStills.instance.debugReset);
+    EpisodeCache.instance.debugReset();
+    addTearDown(EpisodeCache.instance.debugReset);
+    await LocaleController.instance.setCode('ru');
     final prefs = await SharedPreferences.getInstance();
     final old = DateTime.now().subtract(const Duration(days: 8));
     await prefs.setString(
       'eps.5.1',
-      jsonEncode({'at': old.toIso8601String(), 's': {'1': '/a.jpg'}}),
+      jsonEncode({
+        'at': old.toIso8601String(),
+        'l': 'ru-RU',
+        's': {'1': '/a.jpg'},
+      }),
     );
     await prefs.setString(
       'eps.5.2',
       jsonEncode({
         'at': old.toIso8601String(),
         'full': true,
+        'l': 'ru-RU',
         's': {'1': '/b.jpg'},
       }),
     );
-    await EpisodeStills.instance.load();
+    await EpisodeCache.instance.load();
 
     expect(
-      EpisodeStills.instance.urlOf(5, 1, 1),
+      EpisodeCache.instance.stillOf(5, 1, 1),
       'https://image.tmdb.org/t/p/w300/a.jpg',
     );
-    expect(EpisodeStills.instance.urlOf(5, 1, 2), isNull);
-    expect(EpisodeStills.instance.isStale(5, 1), isTrue);
-    expect(EpisodeStills.instance.isStale(5, 2), isFalse);
+    expect(EpisodeCache.instance.stillOf(5, 1, 2), isNull);
+    expect(EpisodeCache.instance.needsFetch(5, 1), isTrue);
+    expect(EpisodeCache.instance.needsFetch(5, 2), isFalse);
   });
 
   Future<ColorScheme> pumpFeed(WidgetTester tester, SeriesAir air) async {
