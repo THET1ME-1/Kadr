@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/strings.dart';
+import '../../services/cloud/cloud_api.dart';
+import '../../services/cloud/cloud_sync.dart';
 import '../../services/social/social_controller.dart';
 import '../../services/store.dart';
+import '../../utils/format.dart';
+import 'connector_sheet.dart';
 import '../../widgets/settings_kit.dart';
 import '../../widgets/user_avatar.dart';
 import '../social/auth_screen.dart';
@@ -134,6 +138,33 @@ class _AccountPageState extends State<AccountPage> {
                 onChanged: _setHideDates,
               ),
             ]),
+            SettingsSection(
+              tr('set_sec_cloud'),
+              icon: Icons.cloud_sync_rounded,
+            ),
+            ListenableBuilder(
+              listenable: CloudSync.instance,
+              builder: (context, _) {
+                final cloud = CloudSync.instance;
+                return SettingsGroup([
+                  SettingsSwitchRow(
+                    icon: Icons.cloud_sync_rounded,
+                    title: tr('cloud_title'),
+                    subtitle: _cloudStatus(cloud),
+                    value: cloud.enabled,
+                    onChanged: _setCloud,
+                  ),
+                  if (cloud.enabled)
+                    SettingsRow(
+                      icon: Icons.auto_awesome_rounded,
+                      title: tr('cloud_claude'),
+                      subtitle: tr('cloud_claude_sub'),
+                      trailing: const SettingsChevron(),
+                      onTap: () => showConnectorSheet(context),
+                    ),
+                ]);
+              },
+            ),
             const SizedBox(height: 24),
             SettingsGroup([
               SettingsRow(
@@ -149,6 +180,54 @@ class _AccountPageState extends State<AccountPage> {
         );
       },
     );
+  }
+
+  /// Подпись облака: выключено — что оно даёт, включено — когда синхронизировано.
+  String _cloudStatus(CloudSync cloud) {
+    if (!cloud.enabled) return tr('cloud_sub_off');
+    if (cloud.syncing) return tr('cloud_syncing');
+    if (cloud.lastError != null) return tr('cloud_offline');
+    final at = cloud.lastSyncAt;
+    if (at == null) return tr('cloud_syncing');
+    final minutes = DateTime.now().difference(at).inMinutes;
+    if (minutes < 1) return tr('cloud_synced_now');
+    if (minutes < 60) return trf('cloud_synced_min', {'n': minutes});
+    return trf('cloud_synced_at', {'time': '${dayMonth(at)}, ${hhmm(at)}'});
+  }
+
+  /// Включение и выключение спрашивают: одно увозит дневник в аккаунт,
+  /// другое стирает копию в облаке.
+  Future<void> _setCloud(bool on) async {
+    final scheme = Theme.of(context).colorScheme;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('cloud_title')),
+        content: Text(tr(on ? 'cloud_on_q' : 'cloud_off_q')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('cancel')),
+          ),
+          FilledButton(
+            style: on
+                ? null
+                : FilledButton.styleFrom(
+                    backgroundColor: scheme.error,
+                    foregroundColor: scheme.onError,
+                  ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr(on ? 'cloud_on' : 'cloud_off')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await CloudSync.instance.setEnabled(on);
+    } on CloudException {
+      if (mounted) showSettingsSnack(context, tr('cloud_error'));
+    }
   }
 
   Future<void> _copy(String text, String done) async {

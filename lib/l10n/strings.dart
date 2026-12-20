@@ -435,6 +435,53 @@ const Map<String, Map<String, String>> _strings = {
     'ru': 'Друзья увидят месяц, но не день',
     'en': 'Friends see the month, not the day',
   },
+  // ------------------------------ Облако Kadr ------------------------------
+  'set_sec_cloud': {'ru': 'Облако и Claude', 'en': 'Cloud and Claude'},
+  'cloud_title': {'ru': 'Облако Kadr', 'en': 'Kadr Cloud'},
+  'cloud_sub_off': {
+    'ru': 'Библиотека в аккаунте, правки с других устройств и от Claude сразу здесь',
+    'en': 'Your library in your account, edits from other devices and Claude show up here',
+  },
+  'cloud_synced_now': {'ru': 'Синхронизировано только что', 'en': 'Synced just now'},
+  'cloud_synced_min': {
+    'ru': 'Синхронизировано {n} мин назад',
+    'en': 'Synced {n} min ago',
+  },
+  'cloud_synced_at': {'ru': 'Синхронизировано {time}', 'en': 'Synced {time}'},
+  'cloud_syncing': {'ru': 'Синхронизирую…', 'en': 'Syncing…'},
+  'cloud_offline': {'ru': 'Нет связи с облаком', 'en': 'Can’t reach the cloud'},
+  'cloud_on_q': {
+    'ru': 'Библиотека вместе с дневником будет храниться в аккаунте, друзья видят то же, что раньше.',
+    'en': 'Your library and diary will be kept in your account, friends see the same as before.',
+  },
+  'cloud_on': {'ru': 'Включить', 'en': 'Turn on'},
+  'cloud_off_q': {
+    'ru': 'Копия в облаке сотрётся, библиотека на телефоне останется.',
+    'en': 'The cloud copy will be erased, the library on this phone stays.',
+  },
+  'cloud_off': {'ru': 'Выключить', 'en': 'Turn off'},
+  'cloud_claude': {'ru': 'Claude', 'en': 'Claude'},
+  'cloud_claude_sub': {
+    'ru': 'Отмечает и правит просмотры по твоим словам',
+    'en': 'Logs and edits your watches when you ask',
+  },
+  'cloud_link_get': {'ru': 'Получить ссылку', 'en': 'Get link'},
+  'cloud_link_new': {'ru': 'Выдать новую ссылку', 'en': 'Get a new link'},
+  'cloud_link_revoke': {'ru': 'Отозвать ссылку', 'en': 'Revoke link'},
+  'cloud_link_hint': {
+    'ru': 'Добавь ссылку в Claude: Настройки → Коннекторы → Добавить свой коннектор.',
+    'en': 'Add the link in Claude: Settings → Connectors → Add custom connector.',
+  },
+  'cloud_link_active': {
+    'ru': 'Ссылка выдана и видна только один раз, новая отзывает старую.',
+    'en': 'A link is active and shown only once, a new one revokes the old.',
+  },
+  'cloud_link_copied': {'ru': 'Ссылка скопирована', 'en': 'Link copied'},
+  'cloud_link_copy': {'ru': 'Скопировать', 'en': 'Copy'},
+  'cloud_error': {
+    'ru': 'Не вышло, проверь связь',
+    'en': 'That didn’t work, check your connection',
+  },
   // --------------------------- Сравнение вкусов ---------------------------
   'taste_title': {'ru': 'Сравнение вкусов', 'en': 'Taste match'},
   'taste_none': {
