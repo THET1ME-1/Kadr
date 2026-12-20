@@ -11,12 +11,16 @@ class FakeCloud implements CloudRemote {
   int rev = 0;
   final Map<String, (int, Map<String, dynamic>?)> items = {};
   bool offline = false;
+  String account = 'test';
 
   /// Вызывается перед приёмом записей: так тест вклинивает правку коннектора.
   void Function()? beforePush;
 
   @override
   bool get ready => true;
+
+  @override
+  String? get accountId => account;
 
   /// Правка «коннектора»: пишет запись мимо телефона.
   void edit(String key, Map<String, dynamic>? data) {
@@ -172,6 +176,21 @@ void main() {
       [for (final v in repo.byUuid('a')!.viewings) v.id]..sort(),
       ['a1', 'claude', 'phone'],
     );
+  });
+
+  test('другой аккаунт на том же телефоне начинает с чистой базы', () async {
+    final first = FakeCloud()..account = 'anna';
+    final repo = _repo([_movie('a', [('a1', 8)])]);
+    final sync = CloudSync.test(first, repo);
+    await sync.syncNow();
+
+    // Тот же телефон, вход в другой аккаунт: в его облаке фильма «a» нет,
+    // но это не значит, что его удалили, — в новом облаке его просто не было.
+    final second = FakeCloud()..account = 'boris';
+    final again = CloudSync.test(second, repo)..debugAdoptBase(sync);
+    await again.syncNow();
+    expect(repo.byUuid('a'), isNotNull);
+    expect(second.data('m:a'), isNotNull);
   });
 
   test('без сети ошибка запомнена, библиотека цела', () async {

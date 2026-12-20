@@ -62,6 +62,9 @@ class CloudException implements Exception {
 abstract class CloudRemote {
   /// Есть вход в аккаунт: без него облака нет.
   bool get ready;
+
+  /// Чей аккаунт: база облака на телефоне принадлежит одному аккаунту.
+  String? get accountId;
   Future<CloudChanges> changes(int since);
   Future<CloudPushResult> push(List<CloudPushItem> items, {String? tz});
 }
@@ -77,6 +80,9 @@ class CloudApi implements CloudRemote {
 
   @override
   bool get ready => SocialController.instance.isLoggedIn && _token != null;
+
+  @override
+  String? get accountId => SocialController.instance.user?.id;
 
   Uri _u(String path) => Uri.parse('${ApiConfig.socialBase}$path');
 

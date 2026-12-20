@@ -39,6 +39,10 @@ class CloudSync extends ChangeNotifier {
         .._enabled = true
         .._attach();
 
+  /// Только для тестов: взять базу другого экземпляра (тот же телефон).
+  @visibleForTesting
+  void debugAdoptBase(CloudSync other) => _base = other._base;
+
   static const String _kEnabled = 'cloudEnabled';
   static const int _maxRounds = 3;
   static const int _pushBatch = 200;
@@ -155,6 +159,13 @@ class CloudSync extends ChangeNotifier {
   }
 
   Future<void> _round() async {
+    // Вошли в другой аккаунт: прежняя база про чужое облако. Начинаем
+    // заново, первый круг сложит библиотеку с новым облаком объединением.
+    final account = _remote.accountId;
+    if (_base.account != account) {
+      _base.clear();
+      _base.account = account;
+    }
     var incoming = await _pullAll();
     for (var round = 0; ; round++) {
       final plan = await _planRound(incoming);

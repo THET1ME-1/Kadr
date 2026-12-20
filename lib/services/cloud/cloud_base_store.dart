@@ -31,6 +31,9 @@ class CloudBaseEntry {
 class CloudBase {
   final File? file;
   int rev = 0;
+
+  /// Аккаунт, чьё облако описывает база. Другой аккаунт — другая база.
+  String? account;
   final Map<String, CloudBaseEntry> items = {};
 
   CloudBase([this.file]);
@@ -43,6 +46,7 @@ class CloudBase {
     try {
       final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
       rev = (j['rev'] as num?)?.toInt() ?? 0;
+      account = j['account'] as String?;
       items
         ..clear()
         ..addAll({
@@ -66,6 +70,7 @@ class CloudBase {
     await tmp.writeAsString(
       jsonEncode({
         'rev': rev,
+        'account': ?account,
         'items': {for (final e in items.entries) e.key: e.value.toJson()},
       }),
       flush: true,
@@ -75,6 +80,7 @@ class CloudBase {
 
   void clear() {
     rev = 0;
+    account = null;
     items.clear();
   }
 }
