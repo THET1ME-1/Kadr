@@ -341,6 +341,118 @@ export function setReview(record0, { text }, ctx) {
   return record;
 }
 
+// ------------------------------- дневник -------------------------------
+
+/** Стандартные места приложения (`utils/diary_catalog.dart`). */
+export const BUILTIN_PLACES = { home: 'дома', cinema: 'в кино', guest: 'в гостях', trip: 'в поездке' };
+
+/** Id человека из имени, как `personIdFromName` приложения. */
+export const personIdFromName = (name) => `n:${String(name).trim().toLowerCase()}`;
+
+const livePeople = (book) => (book?.people ?? []).filter((p) => !p.deleted);
+const livePlaces = (book) => (book?.places ?? []).filter((p) => !p.deleted);
+
+/** Люди и места справочника дневника для Claude. */
+export function diaryBookSummary(book) {
+  return {
+    people: livePeople(book).map((p) => ({ id: p.id, name: p.name, friend: p.friendId ?? null })),
+    places: [
+      ...Object.entries(BUILTIN_PLACES).map(([id, name]) => ({ id, name })),
+      ...livePlaces(book).map((p) => ({ id: p.id, name: p.name })),
+    ],
+  };
+}
+
+function resolvePlace(book, place) {
+  if (place == null) return null;
+  const text = String(place).trim();
+  if (BUILTIN_PLACES[text]) return text;
+  const builtin = Object.entries(BUILTIN_PLACES).find(([, name]) => norm(name) === norm(text));
+  if (builtin) return builtin[0];
+  const own = livePlaces(book).find((p) => p.id === text || norm(p.name) === norm(text));
+  if (own) return own.id;
+  throw new Error(`Не знаю место «${place}». Есть: ${diaryBookSummary(book).places.map((p) => p.name).join(', ')}`);
+}
+
+/**
+ * Записать место и людей в дневник просмотров. Остальное в записях
+ * (оценки, даты, настроение, заметки, другие люди) остаётся как было.
+ * Человек, которого нет в справочнике, заводится по имени, как в приложении.
+ *
+ * У фильма — просмотры [view_ids] или все; у сериала — серии сезона
+ * [season] / [episodes] или все отмеченные, с повторами.
+ * Возвращает запись, новый справочник (null — не менялся) и число просмотров.
+ */
+export function setDiary(record0, book0, args, ctx) {
+  const record = clone(record0);
+  let book = null;
+  const place = resolvePlace(book0, args.place);
+  const people = [];
+  for (const ref of args.people ?? []) {
+    const current = book ?? book0 ?? {};
+    let person = livePeople(current).find((p) => p.id === ref || norm(p.name) === norm(ref));
+    if (!person) {
+      book = book ?? clone(book0 ?? {});
+      book.people = book.people ?? [];
+      person = {
+        id: personIdFromName(ref),
+        name: String(ref).trim(),
+        color: book.people.length,
+        edited: localIso(ctx.now, ctx.tz),
+      };
+      book.people.push(person);
+    }
+    people.push(person);
+  }
+  if (place == null && !people.length && args.note == null) throw new Error('Нечего записать: нужно place, people или note');
+
+  const stamp = localIso(ctx.now, ctx.tz);
+  const allPeople = livePeople(book ?? book0 ?? {});
+  const fill = (diary0) => {
+    const diary = { ...(diary0 ?? {}) };
+    if (place != null) diary.place = place;
+    if (people.length) {
+      const ids = [...new Set([...(diary.personIds ?? []), ...people.map((p) => p.id)])];
+      diary.personIds = ids;
+      const named = ids.map((id) => allPeople.find((p) => p.id === id)).filter(Boolean);
+      diary.withWhom = named.map((p) => p.name).join(', ');
+      const friends = [...new Set([...(diary.friendIds ?? []), ...named.map((p) => p.friendId).filter(Boolean)])];
+      if (friends.length) diary.friendIds = friends;
+    }
+    if (args.note != null) diary.note = String(args.note);
+    return diary;
+  };
+
+  let touched = 0;
+  if (record.uuid != null) {
+    const wanted = args.view_ids?.length ? new Set(args.view_ids) : null;
+    for (const v of record.viewings ?? []) {
+      if (wanted && !wanted.has(v.id)) continue;
+      v.diary = fill(v.diary);
+      v.edited = stamp;
+      touched++;
+    }
+  } else {
+    const season = args.season != null ? Number(args.season) : null;
+    const numbers = args.episodes != null ? new Set(parseEpisodes(args.episodes)) : null;
+    for (const e of record.episodes ?? []) {
+      if (season != null && e.season !== season) continue;
+      if (numbers && !numbers.has(e.number)) continue;
+      e.diary = fill(e.diary);
+      e.vEdited = stamp;
+      touched++;
+      if (args.rewatches === false) continue;
+      for (const v of e.rewatchViews ?? []) {
+        v.diary = fill(v.diary);
+        v.edited = stamp;
+        touched++;
+      }
+    }
+  }
+  if (!touched) throw new Error('Не нашлось ни одного просмотра под эти условия');
+  return { record, book, touched };
+}
+
 // ------------------------------- добавить -------------------------------
 
 /**

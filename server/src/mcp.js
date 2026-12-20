@@ -4,6 +4,7 @@
 
 import {
   addTitle,
+  diaryBookSummary,
   deleteView,
   editView,
   findTitles,
@@ -12,6 +13,7 @@ import {
   logEpisodes,
   logMovie,
   recent,
+  setDiary,
   setReview,
   setStatus,
   stats,
@@ -158,6 +160,29 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { key: KEY, text: str('Текст рецензии') }, required: ['key', 'text'] },
   },
   {
+    name: 'diary_book',
+    description: 'Справочник дневника: люди (с кем смотрел) и места, стандартные и свои. Id отсюда подходят для set_diary.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'set_diary',
+    description: 'Записать в дневник просмотров место и людей (и заметку). Оценки, даты, настроение и прочее не трогаются. У фильма — view_ids или все просмотры; у сериала — season и episodes или все отмеченные серии с повторами. Человек не из справочника заводится по имени.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        key: KEY,
+        place: str('Место: home, cinema, guest, trip, id своего места или его название'),
+        people: { type: 'array', items: { type: 'string' }, description: 'Люди: id из diary_book или имена' },
+        note: str('Заметка, заменит прежнюю'),
+        season: num('Только этот сезон'),
+        episodes: { description: 'Только эти серии: [1, 2] или "1-5"', anyOf: [{ type: 'array', items: { type: 'number' } }, { type: 'string' }] },
+        view_ids: { type: 'array', items: { type: 'string' }, description: 'Только эти просмотры фильма' },
+        rewatches: { type: 'boolean', description: 'Повторы серий тоже, по умолчанию да' },
+      },
+      required: ['key'],
+    },
+  },
+  {
     name: 'list_create',
     description: 'Завести свой список.',
     inputSchema: { type: 'object', properties: { name: str('Название списка') }, required: ['name'] },
@@ -182,7 +207,19 @@ export const TOOLS = [
 const fmtDate = (iso) => (iso ? iso.slice(0, 16).replace('T', ' ') : 'без даты');
 const fmtScore = (s) => (s == null ? '—' : Number(s).toFixed(1));
 
-function describe(key, record) {
+/** Дневник просмотра строкой: где, с кем, настроение, заметка. */
+function diaryText(diary, book) {
+  if (!diary) return '';
+  const places = Object.fromEntries(diaryBookSummary(book).places.map((p) => [p.id, p.name]));
+  const parts = [];
+  if (diary.place) parts.push(places[diary.place] ?? diary.place);
+  if (diary.withWhom) parts.push(`с кем: ${diary.withWhom}`);
+  if (diary.moods?.length) parts.push(diary.moods.join(''));
+  if (diary.note) parts.push(`«${diary.note}»`);
+  return parts.length ? ` · ${parts.join(', ')}` : '';
+}
+
+function describe(key, record, book) {
   const lines = [`${titleOf(record)}${record.year ? `, ${record.year}` : ''} · ${key}`];
   if (kindOf(key) === 'movie') {
     const flags = [`статус ${record.status}`];
@@ -192,8 +229,10 @@ function describe(key, record) {
     const views = [...(record.viewings ?? [])].sort((a, b) => ((a.date ?? '') < (b.date ?? '') ? -1 : 1));
     if (!views.length) lines.push('Просмотров нет');
     views.forEach((v, i) => {
-      const extra = [v.drop ? 'брошен' : null, v.pause ? 'на паузе' : null, v.diary?.note ? `«${v.diary.note}»` : null].filter(Boolean);
-      lines.push(`${i + 1}. ${fmtDate(v.date)} · ${fmtScore(v.score)} · view_id ${v.id}${extra.length ? ` · ${extra.join(', ')}` : ''}`);
+      const extra = [v.drop ? 'брошен' : null, v.pause ? 'на паузе' : null].filter(Boolean);
+      lines.push(
+        `${i + 1}. ${fmtDate(v.date)} · ${fmtScore(v.score)} · view_id ${v.id}${extra.length ? ` · ${extra.join(', ')}` : ''}${diaryText(v.diary, book)}`,
+      );
     });
     if (record.review) lines.push(`Рецензия: ${record.review.slice(0, 300)}`);
     return lines.join('\n');
@@ -213,10 +252,9 @@ function describe(key, record) {
   for (const season of [...bySeason.keys()].sort((a, b) => (a ?? 0) - (b ?? 0))) {
     lines.push(`Сезон ${season}:`);
     for (const e of bySeason.get(season).sort((a, b) => (a.number ?? 0) - (b.number ?? 0))) {
-      const note = e.diary?.note ? ` · «${e.diary.note}»` : '';
-      lines.push(`  E${e.number} · ${fmtDate(e.watchedAt)} · ${fmtScore(e.score)} · view_id ${e.vid ?? 'f'}${note}`);
+      lines.push(`  E${e.number} · ${fmtDate(e.watchedAt)} · ${fmtScore(e.score)} · view_id ${e.vid ?? 'f'}${diaryText(e.diary, book)}`);
       for (const v of e.rewatchViews ?? []) {
-        lines.push(`     повтор · ${fmtDate(v.date)} · ${fmtScore(v.score)} · view_id ${v.id}`);
+        lines.push(`     повтор · ${fmtDate(v.date)} · ${fmtScore(v.score)} · view_id ${v.id}${diaryText(v.diary, book)}`);
       }
     }
   }
@@ -269,7 +307,7 @@ export function callTool(cloud, name, args = {}) {
         .join('\n');
     }
     case 'get_title':
-      return describe(String(args.key), need(args.key));
+      return describe(String(args.key), need(args.key), store.get('diary')?.data);
     case 'recent': {
       const rows = recent(records(), { days: Number(args.days ?? 7), limit: Number(args.limit ?? 50) }, ctx);
       const head = `Сейчас у человека: ${fmtDate(localIso(ctx.now, ctx.tz))}`;
@@ -331,6 +369,20 @@ export function callTool(cloud, name, args = {}) {
     case 'set_review': {
       const record = setReview(need(args.key), args, ctx);
       return save({ [args.key]: record }, `Рецензия на «${titleOf(record)}» сохранена черновиком`);
+    }
+    case 'diary_book': {
+      const { people, places } = diaryBookSummary(store.get('diary')?.data);
+      const who = people.length
+        ? people.map((p) => `${p.name} · ${p.id}${p.friend ? ' · друг в Kadr' : ''}`).join('\n')
+        : 'никого';
+      return `Люди:\n${who}\nМеста:\n${places.map((p) => `${p.name} · ${p.id}`).join('\n')}`;
+    }
+    case 'set_diary': {
+      const key = String(args.key);
+      const { record, book, touched } = setDiary(need(key), store.get('diary')?.data, args, ctx);
+      const changes = { [key]: record };
+      if (book) changes.diary = book;
+      return save(changes, `«${titleOf(record)}»: дневник записан в ${touched} просмотрах${book ? ', в справочник добавлен человек' : ''}`);
     }
     case 'list_create': {
       const name = String(args.name ?? '').trim();

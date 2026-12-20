@@ -10,6 +10,7 @@ import {
   logMovie,
   parseLocalDate,
   recent,
+  setDiary,
   setStatus,
   unmarkEpisodes,
 } from '../src/library_model.js';
@@ -150,6 +151,41 @@ test('добавление без дубля: найденный по назва
   assert.equal(added.key, 's:tmdb-tv-95396');
   assert.equal(added.record.enrichTried, false);
   assert.equal(added.created, true);
+});
+
+test('место и люди в дневник всех серий: остальное в записи не трогается', () => {
+  const series = {
+    ...mentalist(),
+    episodes: [
+      { season: 1, number: 1, watchedAt: '2026-11-30T20:07:00.000', score: 7, rewatchCount: 0, diary: { moods: ['😂'], note: 'смешно' } },
+      { season: 1, number: 2, watchedAt: '2026-11-30T22:16:00.000', score: 7.5, rewatchCount: 0 },
+    ],
+  };
+  const book = { people: [{ id: 'n:саня', name: 'Саня', color: 0 }] };
+  const { record, book: nextBook, touched } = setDiary(series, book, { place: 'guest', people: ['Федя'] }, ctx);
+
+  assert.equal(touched, 2);
+  const [e1, e2] = record.episodes;
+  assert.deepEqual(e1.diary, { moods: ['😂'], note: 'смешно', place: 'guest', personIds: ['n:федя'], withWhom: 'Федя' });
+  assert.deepEqual(e2.diary, { place: 'guest', personIds: ['n:федя'], withWhom: 'Федя' });
+  assert.equal(e1.score, 7);
+  assert.equal(e1.watchedAt, '2026-11-30T20:07:00.000');
+  assert.equal(e1.vEdited, localIso(NOW, TZ));
+  assert.deepEqual(nextBook.people.map((p) => [p.id, p.name, p.color]), [
+    ['n:саня', 'Саня', 0],
+    ['n:федя', 'Федя', 1],
+  ]);
+});
+
+test('человек из справочника находится по имени, друг Kadr несёт свой id', () => {
+  const book = { people: [{ id: 'f:u42', name: 'Фёдор', color: 3, friendId: 'u42' }] };
+  const { record, book: nextBook } = setDiary(dune(), book, { people: ['федор'], view_ids: ['d1'] }, ctx);
+  assert.deepEqual(record.viewings[0].diary, { personIds: ['f:u42'], withWhom: 'Фёдор', friendIds: ['u42'] });
+  assert.equal(nextBook, null);
+});
+
+test('неизвестное место — ошибка, ничего не пишется', () => {
+  assert.throws(() => setDiary(dune(), {}, { place: 'луна' }, ctx), /место/);
 });
 
 test('лента за неделю: фильмы и серии по времени, новые сверху', () => {
