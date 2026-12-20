@@ -21,6 +21,7 @@ import '../utils/score.dart';
 import '../utils/series_finale.dart';
 import '../widgets/button_pair.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/episode_still.dart';
 import '../widgets/fit_text.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/movie_cards.dart' show droppedBadge, pausedBadge;
@@ -3057,12 +3058,16 @@ class _SeriesSessionCard extends StatelessWidget {
                         i + 1,
                         _EpisodeRow(
                           seriesId: s.tvShowId,
+                          tvId: s.tmdbId,
                           ep: shown[i],
                           readOnly: readOnly,
                           selected: selected,
                           // Выпуск цикла с YouTube подписан «№4».
                           label: s.youtube != null && shown[i].number != null
                               ? s.youtube!.labelOf(shown[i].number!)
+                              : null,
+                          youtubeStill: shown[i].number != null
+                              ? s.youtube?.entryAt(shown[i].number!)?.still
                               : null,
                         ),
                       ),
@@ -3112,6 +3117,9 @@ class _SeriesSessionCard extends StatelessWidget {
 /// Строка одного эпизода в блоке сессии — с оценкой (тап → поставить).
 class _EpisodeRow extends StatelessWidget {
   final String seriesId;
+
+  /// Сериал в TMDB: по нему берётся кадр серии.
+  final int? tvId;
   final Episode ep;
   final bool readOnly;
 
@@ -3121,12 +3129,17 @@ class _EpisodeRow extends StatelessWidget {
 
   /// Своя подпись вместо «S1·E3»: у выпуска цикла с YouTube «№4».
   final String? label;
+
+  /// Кадр выпуска цикла с YouTube вместо кадра TMDB.
+  final String? youtubeStill;
   const _EpisodeRow({
     required this.seriesId,
+    this.tvId,
     required this.ep,
     this.readOnly = false,
     this.selected = false,
     this.label,
+    this.youtubeStill,
   });
 
   @override
@@ -3145,44 +3158,54 @@ class _EpisodeRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
         child: Row(
           children: [
-            // Круглый значок, как у пунктов настроек (вариант D1 макета).
-            SettingsIconChip(
-              Icons.play_arrow_rounded,
-              size: 40,
-              bg: selected ? scheme.primary : null,
-              fg: selected ? scheme.onPrimary : null,
+            // Кадр серии; пока его нет — заглушка со значком play.
+            EpisodeStill(
+              tvId: tvId,
+              season: ep.season,
+              number: ep.number,
+              youtubeStill: youtubeStill,
+              selected: selected,
             ),
             const SizedBox(width: 14),
-            SizedBox(
-              width: 92,
-              child: Text(
-                label ?? ep.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                softWrap: false,
-                style: TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  color: scheme.onSurface,
-                ),
+            // Номер держит колонку в 92 dp с зазором, чтобы время стояло ровно у всех
+            // серий; на узком экране с крупным шрифтом он ужимает кегль.
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: SizedBox(
+                      width: 84,
+                      child: FitText(
+                        label ?? ep.label,
+                        minScale: 0.75,
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (ep.watchedAt != null)
+                    Text(
+                      hhmm(ep.watchedAt!),
+                      style: TextStyle(
+                        fontFamily: AppTheme.bodyFont,
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  // Бейдж повтора «↻ N» — на самой серии (номер просмотра).
+                  if (ep.rewatchOrdinal >= 2) ...[
+                    const SizedBox(width: 8),
+                    _rewatchChip(scheme, ep.rewatchOrdinal),
+                  ],
+                ],
               ),
             ),
-            if (ep.watchedAt != null)
-              Text(
-                hhmm(ep.watchedAt!),
-                style: TextStyle(
-                  fontFamily: AppTheme.bodyFont,
-                  fontSize: 12,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                ),
-              ),
-            // Бейдж повтора «↻ N» — на самой серии (номер этого просмотра).
-            if (ep.rewatchOrdinal >= 2) ...[
-              const SizedBox(width: 8),
-              _rewatchChip(scheme, ep.rewatchOrdinal),
-            ],
-            const Spacer(),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(

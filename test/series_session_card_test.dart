@@ -1,7 +1,10 @@
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kadr/services/episode_stills.dart';
+import 'package:kadr/widgets/episode_still.dart';
 import 'package:kadr/l10n/locale_controller.dart';
 import 'package:kadr/models/library_entry.dart';
 import 'package:kadr/screens/library_tab.dart';
@@ -11,10 +14,11 @@ import 'package:kadr/widgets/settings_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Три серии одним вечером: в ленте это одна сессия сериала.
-MovieRepository _repo({SeriesAir? air}) {
+MovieRepository _repo({SeriesAir? air, int? tmdbId}) {
   final series = LibrarySeries(
     tvShowId: 'got',
     title: 'Игра Престолов',
+    tmdbId: tmdbId,
     air: air,
     episodes: [
       Episode(
@@ -120,27 +124,103 @@ void main() {
       findsNothing,
     );
 
-    // У каждой серии круглый значок, как у пунктов настроек (вариант D1).
+    // У каждой серии кадр 16:9; без TMDB — заглушка того же размера с play.
     for (final label in ['S7·E4', 'S7·E3', 'S7·E2']) {
       final block = find
           .ancestor(of: find.text(label), matching: find.byType(Material))
           .first;
-      final chip = find.descendant(
+      final still = find.descendant(
         of: block,
-        matching: find.byType(SettingsIconChip),
+        matching: find.byType(EpisodeStill),
       );
-      expect(chip, findsOneWidget, reason: label);
-      expect(tester.widget<SettingsIconChip>(chip).size, 40, reason: label);
+      expect(still, findsOneWidget, reason: label);
+      expect(
+        tester.getSize(still),
+        const Size(EpisodeStill.width, EpisodeStill.height),
+        reason: label,
+      );
       expect(
         find.descendant(
-          of: chip,
+          of: still,
           matching: find.byIcon(Icons.play_arrow_rounded),
         ),
         findsOneWidget,
         reason: label,
       );
     }
-    expect(find.byIcon(Icons.play_circle_outline_rounded), findsNothing);
+    expect(find.byType(SettingsIconChip), findsNothing);
+    expect(find.byType(CachedNetworkImage), findsNothing);
+  });
+
+  testWidgets('кадр серии берётся из кэша сезона, w300', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    EpisodeStills.instance.debugReset();
+    addTearDown(EpisodeStills.instance.debugReset);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'eps.1399.7',
+      jsonEncode({
+        'at': DateTime.now().toIso8601String(),
+        'full': true,
+        's': {'2': '/two.jpg', '3': '/three.jpg', '4': '/four.jpg'},
+      }),
+    );
+    await tester.runAsync(EpisodeStills.instance.load);
+    await tester.runAsync(() => LocaleController.instance.setCode('ru'));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(AppTheme.defaultSeed),
+        home: Scaffold(
+          body: LibraryTab(
+            mode: LibraryMode.watched,
+            repository: _repo(tmdbId: 1399),
+            readOnly: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final urls = tester
+        .widgetList<CachedNetworkImage>(find.byType(CachedNetworkImage))
+        .map((image) => image.imageUrl)
+        .toList();
+    expect(urls, [
+      'https://image.tmdb.org/t/p/w300/four.jpg',
+      'https://image.tmdb.org/t/p/w300/three.jpg',
+      'https://image.tmdb.org/t/p/w300/two.jpg',
+    ]);
+  });
+
+  test('сезон без части кадров перепроверяется через неделю', () async {
+    EpisodeStills.instance.debugReset();
+    addTearDown(EpisodeStills.instance.debugReset);
+    final prefs = await SharedPreferences.getInstance();
+    final old = DateTime.now().subtract(const Duration(days: 8));
+    await prefs.setString(
+      'eps.5.1',
+      jsonEncode({'at': old.toIso8601String(), 's': {'1': '/a.jpg'}}),
+    );
+    await prefs.setString(
+      'eps.5.2',
+      jsonEncode({
+        'at': old.toIso8601String(),
+        'full': true,
+        's': {'1': '/b.jpg'},
+      }),
+    );
+    await EpisodeStills.instance.load();
+
+    expect(
+      EpisodeStills.instance.urlOf(5, 1, 1),
+      'https://image.tmdb.org/t/p/w300/a.jpg',
+    );
+    expect(EpisodeStills.instance.urlOf(5, 1, 2), isNull);
+    expect(EpisodeStills.instance.isStale(5, 1), isTrue);
+    expect(EpisodeStills.instance.isStale(5, 2), isFalse);
   });
 
   Future<ColorScheme> pumpFeed(WidgetTester tester, SeriesAir air) async {

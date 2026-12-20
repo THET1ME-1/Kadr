@@ -7,6 +7,7 @@ import 'services/api_keys.dart';
 import 'services/app_icon_service.dart';
 import 'services/app_prefs.dart';
 import 'services/auto_backup_service.dart';
+import 'services/episode_stills.dart';
 import 'services/movie_repository.dart';
 import 'services/movie_source.dart';
 import 'services/poster_store.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
   await AppPrefs.instance.load();
   await AppIconService.instance.load(); // какая колеровка иконки включена
   await PosterStore.instance.init(); // папка локальных постеров (для displayPoster)
+  await EpisodeStills.instance.load(); // кадры серий для ленты, без мигания
   await MovieRepository.instance.load();
   await AutoBackupService.instance.load();
   await ScrobbleService.instance.load();
