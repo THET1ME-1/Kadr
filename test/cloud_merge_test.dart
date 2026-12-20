@@ -143,6 +143,18 @@ void main() {
     expect(_episodeKeys(merged), ['1.1', '1.2']);
   });
 
+  test('устаревший счётчик пересмотров не достраивает просмотры', () {
+    final base = _movie({'a': (d1, 8, null), 'b': (d2, 7, null)});
+    // Коннектор удалил просмотр, но счётчик для старых версий не тронул.
+    final remote = _movie({'a': (d1, 8, null)})..['rewatchCount'] = 1;
+    final local = _movie({
+      'a': (d1, 8, null),
+      'b': (d2, 7, null),
+      'c': (d3, 9, null),
+    })..['rewatchCount'] = 2;
+    expect(_viewIds(mergeRecord3('m:dune', base, local, remote)), ['a', 'c']);
+  });
+
   test('первый круг без базы — объединение', () {
     final local = _movie({'a': (d1, 8, null)});
     final remote = _movie({'b': (d2, 9, null)});

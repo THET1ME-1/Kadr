@@ -7,6 +7,7 @@ import 'services/api_keys.dart';
 import 'services/app_icon_service.dart';
 import 'services/app_prefs.dart';
 import 'services/auto_backup_service.dart';
+import 'services/cloud/cloud_sync.dart';
 import 'services/episode_cache.dart';
 import 'services/movie_repository.dart';
 import 'services/movie_source.dart';
@@ -36,7 +37,12 @@ Future<void> main() async {
   await ScrobbleService.instance.load();
   // Соц-слой: восстановить сессию и синхронизировать профиль/друзей в фоне
   // (не блокируем старт — экраны слушают контроллер и обновятся сами).
-  SocialController.instance.load();
+  await CloudSync.instance.load();
+  // Облако ходит со входом соц-слоя: круг и живое соединение — после сессии.
+  SocialController.instance.load().then((_) {
+    CloudSync.instance.syncNow();
+    CloudSync.instance.connectLive();
+  });
   await _forgetTrakt();
   // Автобекап по расписанию — при запуске (и при возврате в приложение ниже).
   AutoBackupService.instance.maybePeriodic();
@@ -72,7 +78,12 @@ class _LifecycleFlusher extends WidgetsBindingObserver {
       // и публикуем публичную проекцию для друзей (если вошёл).
       WebdavService.instance.syncSilently();
       SocialController.instance.publishSilently();
+      // Облако: отправить последнее и закрыть живое соединение до возврата.
+      CloudSync.instance.syncNow();
+      CloudSync.instance.disconnectLive();
     } else if (state == AppLifecycleState.resumed) {
+      CloudSync.instance.syncNow();
+      CloudSync.instance.connectLive();
       AutoBackupService.instance.maybePeriodic();
       // При возврате — подтягиваем изменения с других устройств и друзей.
       WebdavService.instance.syncSilently();

@@ -38,9 +38,30 @@ Map<String, dynamic>? mergeRecord3(
   if (same(remote)) return local;
   if (recordFingerprint(local) == recordFingerprint(remote)) return local;
 
-  final merged = _union(key, local, remote);
+  final merged = _union(
+    key,
+    withoutRewatchCounters(local)!,
+    withoutRewatchCounters(remote)!,
+  );
   if (base == null) return merged;
   return _dropRemoved(key, base, local, remote, merged);
+}
+
+/// В облаке списки просмотров всегда полные, а счётчик `rewatchCount` —
+/// только подпись для старых версий. Если правка (удаление просмотра,
+/// коннектор) его не обновила, конструктор модели достроил бы по нему
+/// просмотры без даты. Поэтому запись облака разбирается без счётчиков.
+Map<String, dynamic>? withoutRewatchCounters(Map<String, dynamic>? record) {
+  if (record == null) return null;
+  final out = {...record}..remove('rewatchCount');
+  final episodes = out['episodes'];
+  if (episodes is List) {
+    out['episodes'] = [
+      for (final e in episodes)
+        if (e is Map) ({...e.cast<String, dynamic>()}..remove('rewatchCount')),
+    ];
+  }
+  return out;
 }
 
 /// Отпечаток записи: sha1 JSON с ключами по алфавиту, чтобы порядок полей не

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../l10n/locale_controller.dart';
+import 'cloud/cloud_merge.dart' show withoutRewatchCounters;
 import '../models/diary_book.dart';
 import '../models/library_entry.dart';
 import '../models/review.dart';
@@ -568,6 +569,94 @@ class MovieRepository extends ChangeNotifier {
     await _persist();
     _allowEmptyPersist = false;
     notifyListeners();
+  }
+
+  /// Библиотека записями облака: `m:<uuid>`, `s:<tvShowId>`, `l:<id списка>`
+  /// (и удалённые пометкой), `diary`. Вид записи тот же, что в файле.
+  Map<String, Map<String, dynamic>> cloudRecords() => {
+    for (final m in _movies) 'm:${m.uuid}': m.toJson(),
+    for (final s in _series) 's:${s.tvShowId}': s.toJson(),
+    for (final l in _lists) 'l:${l.id}': l.toJson(),
+    if (!_book.isEmpty) 'diary': _book.toJson(),
+  };
+
+  /// Одна запись облака по ключу, null — такой нет.
+  Map<String, dynamic>? cloudRecord(String key) {
+    if (key.startsWith('m:')) {
+      final uuid = key.substring(2);
+      for (final m in _movies) {
+        if (m.uuid == uuid) return m.toJson();
+      }
+    } else if (key.startsWith('s:')) {
+      final id = key.substring(2);
+      for (final s in _series) {
+        if (s.tvShowId == id) return s.toJson();
+      }
+    } else if (key.startsWith('l:')) {
+      final id = key.substring(2);
+      for (final l in _lists) {
+        if (l.id == id) return l.toJson();
+      }
+    } else if (key == 'diary' && !_book.isEmpty) {
+      return _book.toJson();
+    }
+    return null;
+  }
+
+  /// Принимает записи из облака: ключ → запись или null (удалить). Чужие
+  /// записи меняются на месте, остальная библиотека не пересобирается.
+  /// Запись, которая не разбирается, пропускается: облако не должно ломать
+  /// базу на телефоне.
+  Future<void> applyCloudRecords(
+    Map<String, Map<String, dynamic>?> records,
+  ) async {
+    if (records.isEmpty) return;
+    // Запись встаёт на своё место: порядок без сортировки (списки, «Буду
+    // смотреть» по добавлению) не должен прыгать от синхронизации.
+    void place<T>(List<T> list, bool Function(T) same, T? item) {
+      final i = list.indexWhere(same);
+      if (item == null) {
+        if (i >= 0) list.removeAt(i);
+      } else if (i >= 0) {
+        list[i] = item;
+      } else {
+        list.add(item);
+      }
+    }
+
+    for (final entry in records.entries) {
+      final key = entry.key, data = withoutRewatchCounters(entry.value);
+      try {
+        if (key.startsWith('m:')) {
+          final uuid = key.substring(2);
+          final movie = data == null ? null : LibraryMovie.fromJson(data);
+          if (movie != null) bindLooseReviews(movie);
+          place(_movies, (m) => m.uuid == uuid, movie);
+        } else if (key.startsWith('s:')) {
+          final id = key.substring(2);
+          place(
+            _series,
+            (s) => s.tvShowId == id,
+            data == null ? null : LibrarySeries.fromJson(data),
+          );
+        } else if (key.startsWith('l:')) {
+          final id = key.substring(2);
+          place(
+            _lists,
+            (l) => l.id == id,
+            data == null ? null : MovieList.fromJson(data),
+          );
+        } else if (key == 'diary') {
+          _book = data == null ? DiaryBook() : DiaryBook.fromJson(data);
+        }
+      } catch (e) {
+        debugPrint('MovieRepository: запись облака $key пропущена: $e');
+      }
+    }
+    _stampWatchlistDates();
+    _adoptWithWhom();
+    notifyListeners();
+    await _persist();
   }
 
   /// Снимок для синхронизации (без device-local настроек).
