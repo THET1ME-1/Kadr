@@ -7,6 +7,10 @@
 // Аутентификация: opaque bearer-токен (заголовок Authorization: Bearer <token>).
 // Пароли хранятся как PBKDF2-SHA256 (saltHex:hashHex:iterations).
 
+import { handleCloud } from './cloud.js';
+
+export { KadrCloud } from './cloud.js';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
@@ -1262,6 +1266,10 @@ export default {
       // Дальше — только с валидным токеном.
       const me = await authenticate(request, env);
       if (!me) return err('unauthorized', 401);
+
+      // --- облако библиотеки (Durable Object на аккаунт) ---
+      const cloud = await handleCloud(request, env, me, url);
+      if (cloud) return cloud;
 
       if (path === '/auth/logout' && method === 'POST') return logout(request, env);
       if (path === '/me' && method === 'GET') return json({ user: selfUser(me) });

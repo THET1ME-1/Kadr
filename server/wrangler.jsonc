@@ -16,6 +16,10 @@
       "database_id": "e0eb29e5-053f-43dd-93a9-b52c0d1dffd4"
     }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "CLOUD", "class_name": "KadrCloud" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KadrCloud"] }],
   "r2_buckets": [
     {
       "binding": "MEDIA",
