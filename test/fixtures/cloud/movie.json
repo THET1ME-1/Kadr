@@ -1,0 +1,36 @@
+{
+  "uuid": "dune",
+  "title": "Dune",
+  "ruTitle": "Дюна",
+  "year": 2021,
+  "status": "watched",
+  "viewings": [
+    {
+      "id": "vhp9os86quw0",
+      "date": "2026-03-03T21:00:00.000",
+      "score": 7,
+      "edited": "2026-12-21T12:00:00.000"
+    },
+    {
+      "id": "vhp9os86quw1",
+      "date": "2026-12-20T21:30:00.000",
+      "score": 9.5,
+      "edited": "2026-12-21T12:00:00.000",
+      "diary": {
+        "note": "в кино"
+      }
+    }
+  ],
+  "rewatchCount": 1,
+  "score": null,
+  "emotions": [],
+  "favorite": false,
+  "lists": [],
+  "review": "Песок, **много песка**.",
+  "reviewMeta": {
+    "shared": false,
+    "createdAt": "2026-12-21T12:00:00.000",
+    "draft": true,
+    "updatedAt": "2026-12-21T12:00:00.000"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "tvShowId": "tmdb-tv-5920",
+  "title": "The Mentalist",
+  "ruTitle": "Менталист",
+  "watchlist": false,
+  "episodes": [
+    {
+      "season": 1,
+      "number": 16,
+      "watchedAt": "2026-12-21T10:00:00.000",
+      "score": 8,
+      "rewatchCount": 1,
+      "rewatchViews": [
+        {
+          "id": "vhp9os86rmo4",
+          "date": "2026-12-21T11:30:00.000",
+          "score": 7,
+          "edited": "2026-12-21T12:00:00.000"
+        }
+      ],
+      "vid": "vhp9os86rmo3",
+      "vEdited": "2026-12-21T12:00:00.000"
+    },
+    {
+      "season": 1,
+      "number": 17,
+      "watchedAt": "2026-12-21T10:45:00.000",
+      "runtimeMin": null,
+      "score": 9,
+      "epId": null,
+      "rewatchCount": 0,
+      "vEdited": "2026-12-21T12:00:00.000"
+    }
+  ],
+  "finished": false
+}

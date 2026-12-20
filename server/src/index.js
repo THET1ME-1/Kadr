@@ -7,7 +7,7 @@
 // Аутентификация: opaque bearer-токен (заголовок Authorization: Bearer <token>).
 // Пароли хранятся как PBKDF2-SHA256 (saltHex:hashHex:iterations).
 
-import { handleCloud } from './cloud.js';
+import { handleCloud, handleMcp } from './cloud.js';
 
 export { KadrCloud } from './cloud.js';
 
@@ -1262,6 +1262,10 @@ export default {
       // Вебхук скробблинга Plex/Jellyfin — по персональному токену в URL (без авторизации).
       const scrMatch = path.match(/^\/scrobble\/([^/]+)$/);
       if (scrMatch && method === 'POST') return receiveScrobble(request, env, decodeURIComponent(scrMatch[1]));
+
+      // Коннектор Claude — по ключу в ссылке, без входа.
+      const mcpMatch = path.match(/^\/mcp\/([^/]+)$/);
+      if (mcpMatch) return handleMcp(request, env, decodeURIComponent(mcpMatch[1]));
 
       // Дальше — только с валидным токеном.
       const me = await authenticate(request, env);
